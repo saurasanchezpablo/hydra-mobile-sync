@@ -55,6 +55,7 @@ internal class EmptyLibrary : LibraryRepository {
     override suspend fun moveToHiddenGames(gameId: String) = false
     override suspend fun hiddenGames(): List<LibraryGame> = emptyList()
     override suspend fun restoreFromHiddenGames(game: LibraryGame) = false
+    override suspend fun trackPlaytime(gameId: String, seconds: Long, playedAt: Long) = false
     override suspend fun updatePlaytime(gameId: String, hydraMinutes: Int) = false
     override suspend fun resetPlaytime(gameId: String) = false
     override suspend fun resetAchievements(gameId: String) = false

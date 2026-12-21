@@ -25,7 +25,9 @@ import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.SetArtworkRequestDto
 import gg.hydralauncher.mobile.core.network.model.SetCollectionsRequestDto
+import gg.hydralauncher.mobile.core.network.model.TrackPlaytimeRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
+import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -359,6 +361,19 @@ internal class NetworkLibraryRepository @Inject constructor(
         val saved = forEachCopy(game) { shop, objectId -> api.unconcealGame(shop, objectId) }
         if (saved) load()
         return saved
+    }
+
+    override suspend fun trackPlaytime(gameId: String, seconds: Long, playedAt: Long): Boolean {
+        val entry = find(gameId) ?: return false
+        // A session reported late must not hide a newer one from the PC.
+        val lastPlayedAt = maxOf(playedAt, entry.lastPlayedAt ?: 0L)
+        return saveEdit(
+            entry,
+            { it.copy(playtimeMinutes = it.playtimeMinutes + (seconds / 60).toInt(), lastPlayedAt = lastPlayedAt) },
+        ) {
+            val session = TrackPlaytimeRequestDto(seconds, Instant.ofEpochMilli(lastPlayedAt).toString())
+            api.trackPlaytime(entry.game.shop, entry.game.objectId, session)
+        }
     }
 
     /** Hydra's time on the card's main copy; store time and other copies' Hydra time stay. */

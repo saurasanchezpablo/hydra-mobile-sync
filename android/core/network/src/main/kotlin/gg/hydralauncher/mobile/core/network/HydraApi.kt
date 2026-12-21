@@ -89,6 +89,7 @@ import gg.hydralauncher.mobile.core.network.model.SnapshotManifestDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
 import gg.hydralauncher.mobile.core.network.model.SubscriptionUsageDto
 import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
+import gg.hydralauncher.mobile.core.network.model.TrackPlaytimeRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdateScreenshotRequestDto
@@ -725,6 +726,14 @@ interface HydraApi {
 
     @PUT("profile/games/{shop}/{objectId}/unpin")
     suspend fun unpinGame(@Path("shop") shop: String, @Path("objectId") objectId: String)
+
+    /** Adds a play session, as the desktop does while a game runs. */
+    @PUT("profile/games/{shop}/{objectId}")
+    suspend fun trackPlaytime(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Body request: TrackPlaytimeRequestDto,
+    )
 
     /** Marks the playtime as manually updated; only [resetPlaytime] clears that. */
     @PUT("profile/games/{shop}/{objectId}/playtime")

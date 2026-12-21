@@ -230,6 +230,8 @@ interface LibraryRepository {
     suspend fun moveToHiddenGames(gameId: String): Boolean
     suspend fun hiddenGames(): List<LibraryGame>
     suspend fun restoreFromHiddenGames(game: LibraryGame): Boolean
+    /** Adds time played on this phone to Hydra's share of the playtime. */
+    suspend fun trackPlaytime(gameId: String, seconds: Long, playedAt: Long): Boolean
     /** Sets Hydra's share of the playtime and marks it as manually updated; Steam's share stays. */
     suspend fun updatePlaytime(gameId: String, hydraMinutes: Int): Boolean
     /** Zeroes Hydra's share of the playtime and clears the manually updated mark. */

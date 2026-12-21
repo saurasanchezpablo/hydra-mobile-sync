@@ -201,6 +201,31 @@ class AccountRepositoriesTest {
     }
 
     @Test
+    fun timePlayedOnThePhoneIsAddedToTheGame() {
+        routes["GET /profile/games"] = json(
+            """[{"id":"Rem00001","objectId":"1","shop":"steam","title":"One","playTimeInSeconds":3600,
+                "lastTimePlayed":"2026-12-20T10:00:00.000Z"}]""",
+        )
+        routes["GET /profile/games?shop=launchbox"] = json("[]")
+        routes["PUT /profile/games/steam/1"] = empty()
+        val library = NetworkLibraryRepository(api, SignedIn, scope, OkHttpClient(), offline, network)
+        eventually { library.games.first { it.isNotEmpty() } }
+
+        assertTrue(eventually { library.trackPlaytime("steam:1", seconds = 600, playedAt = 1_798_000_000_000) })
+        assertEquals(70, library.games.value.single().playtimeMinutes)
+        // An older session still counts, but the newer date stays.
+        assertTrue(eventually { library.trackPlaytime("steam:1", seconds = 60, playedAt = 1_000) })
+        assertEquals(
+            listOf(
+                """{"playTimeDeltaInSeconds":600,"lastTimePlayed":"2026-12-23T04:26:40Z"}""",
+                """{"playTimeDeltaInSeconds":60,"lastTimePlayed":"2026-12-23T04:26:40Z"}""",
+            ),
+            sent("PUT", "/profile/games/steam/1").map { it.body?.utf8() },
+        )
+        assertFalse(eventually { library.trackPlaytime("steam:2", seconds = 60, playedAt = 1_000) })
+    }
+
+    @Test
     fun pinPlaytimeAndAchievementEditsReachTheApi() {
         routes["GET /profile/games"] = json(
             """[{"id":"Rem00001","objectId":"1","shop":"steam","title":"One","hasActiveSteamImport":false,

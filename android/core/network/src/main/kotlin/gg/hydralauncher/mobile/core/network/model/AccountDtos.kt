@@ -149,6 +149,10 @@ data class CollectionOrderGameDto(val shop: String, val objectId: String)
 @Serializable
 data class UpdatePlaytimeRequestDto(val playTimeInSeconds: Long)
 
+/** A finished play session, added to Hydra's playtime; [lastTimePlayed] is ISO 8601. */
+@Serializable
+data class TrackPlaytimeRequestDto(val playTimeDeltaInSeconds: Long, val lastTimePlayed: String)
+
 /** `GET games/{shop}/{objectId}/artwork/{kind}`: SteamGridDB images for one kind. */
 @Serializable
 data class ArtworkListDto(
