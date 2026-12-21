@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Runtime download and active-network DNS discovery (LinkProperties). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Keeps the :wine session process out of the freezer while the user switches apps. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Controller rumble feedback via VibratorManager / Vibrator. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application>
+        <!-- The game window. Its own process because wineandroid's driver owns
+             the process: wine_init() binds the device socket for the process's
+             lifetime and the driver _exit()s the process when the desktop
+             goes away. Shares the app's task when launched from the library so
+             in-task Activity transitions (0ms flood handoff) work on Android 14–16
+             without OEM cross-task animations; standalone launchers (RunActivity)
+             still pass FLAG_ACTIVITY_NEW_TASK. Landscape is a hint: Android 16
+             ignores it on large screens, and the surface letterboxes the desktop
+             into whatever size the window gets. -->
+        <activity
+            android:name="app.amphora.sdk.internal.session.SessionActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|touchscreen|mcc|mnc"
+            android:excludeFromRecents="false"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:process=":wine"
+            android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.Amphora.Session"
+            android:windowSoftInputMode="stateHidden|adjustNothing"
+            tools:ignore="DiscouragedApi" />
+
+        <!-- Keeps the :wine process alive in the background so Android does not freeze
+             Wine or tear down game TCP sockets when the user briefly switches apps.
+             No android:stopWithTask: that matches by package and would kill the game
+             when the user dismisses the library card from recents. -->
+        <service
+            android:name="app.amphora.sdk.internal.session.SessionService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":wine">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs a Windows game the user started; it must keep running, with its network connections, while the user switches apps" />
+        </service>
+
+        <!-- Does nothing: binding it starts the :wine process while the app prepares a
+             launch, so SessionActivity finds a warm process. Never touches the driver. -->
+        <service
+            android:name="app.amphora.sdk.internal.session.SessionWarmup"
+            android:exported="false"
+            android:process=":wine" />
+
+        <!-- Uploads newly recorded Fossilize .foz shader deltas on unmetered networks.
+             Running inside JobScheduler keeps background network access alive on Android 15+
+             after the user leaves the app following a game session. -->
+        <service
+            android:name="app.amphora.sdk.internal.session.ShaderUploadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- Shares session logs (LogStore.shareUri); read access is granted per share. -->
+        <provider
+            android:name="app.amphora.sdk.internal.logs.LogFileProvider"
+            android:authorities="${applicationId}.amphora.logs"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

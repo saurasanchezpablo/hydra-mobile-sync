@@ -22,11 +22,14 @@ googleServices = "4.6.0"
 firebaseCrashlyticsPlugin = "3.0.8"
 firebaseBom = "35.2.0"
 posthog = "4.3.5"
+tukaaniXz = "1.9"
 junit = "4.13.2"
 
 compileSdk = "37"
 targetSdk = "37"
 minSdk = "26"
+# Running games on the phone needs Android 12; the rest of the app does not.
+amphoraMinSdk = "31"
 
 [libraries]
 markdown-renderer-m3 = { group = "com.mikepenz", name = "multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
@@ -79,6 +82,8 @@ firebase-installations = { module = "com.google.firebase:firebase-installations"
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 
 posthog-android = { module = "com.posthog:posthog-android", version.ref = "posthog" }
+
+tukaani-xz = { module = "org.tukaani:xz", version.ref = "tukaaniXz" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 

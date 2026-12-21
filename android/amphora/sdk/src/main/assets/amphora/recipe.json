@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "id": "2026.12-m3.22",
+  "runtime": {
+    "name": "amphora-wine-11.0-ef4ea8d32f17-fex-727948a-gfx-9c31f774",
+    "url": "https://github.com/amphora-dev/amphora-engine/releases/download/amphora-wine-11.0-ef4ea8d32f17-fex-727948a-gfx-9c31f774/amphora-wine-11.0-ef4ea8d32f17-fex-727948a-gfx-9c31f774.tar.xz",
+    "sha256": "c3bb34eb8df43a6223c19e4bb8c27dd78a1d3f1f912921974e4225f378675b8b",
+    "size": 86259176,
+    "files": 1801,
+    "bytes": 603684192
+  },
+  "components": [
+    "wine",
+    "fex",
+    "dxvk",
+    "vkd3d",
+    "mesa",
+    "opengl",
+    "audio",
+    "media"
+  ],
+  "fixes": [
+    {
+      "match": {
+        "exeName": "GravityMark.exe",
+        "exeSha256": "a712e4a20dfe45446715810b817c4513c7e22827a00e7c57a65f5483c8789f1c"
+      },
+      "values": {
+        "d3d12.featureLevel": "12_2"
+      },
+      "reason": "GravityMark 1.89 D3D12 fails adapter creation under vkd3d-proton auto feature level; forcing 12_2 resolves it.",
+      "source": "Y700 verified (2026.11-m3.4)"
+    }
+  ]
+}

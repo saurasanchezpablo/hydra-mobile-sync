@@ -16,11 +16,19 @@ own.
   (android/core/designsystem/.../icon/HydraIcons.kt): ISC License, with parts
   from Feather under the MIT License. Text:
   android/core/designsystem/LUCIDE-LICENSE.txt.
+- Amphora, which runs Windows games (android/amphora/): Apache License 2.0,
+  with changes listed in android/amphora/README.md. Text:
+  android/amphora/LICENSE. Its JetBrains Mono fonts: SIL Open Font License 1.1.
+  Text: android/amphora/ui/OFL-JetBrainsMono.txt.
 - The Gradle wrapper (android/gradlew, android/gradlew.bat and
   android/gradle/wrapper/): Apache License 2.0.
 
 Libraries that Gradle and Swift Package Manager download at build time keep
 their own licenses too. android/gradle/libs.versions.toml and the packages of
 ios/Hydra.xcodeproj list them.
+
+To run Windows games the Android app downloads a runtime (Wine, FEX, DXVK and
+others) from https://github.com/amphora-dev/amphora-engine. It is not part of
+this repository or of the app, and its parts keep their own licenses.
 
 Store, console and game names, logos and artwork belong to their owners.
