@@ -56,6 +56,28 @@ data class GameArtifactDto(
     val updatedAt: String? = null,
     val label: String? = null,
     val isFrozen: Boolean = false,
+    // the self-hosted server's list of every game's backups names the game
+    val shop: String? = null,
+    val objectId: String? = null,
+    val gameName: String? = null,
+    val gameCoverUrl: String? = null,
+)
+
+/** A self-hosted server's snapshot from `all-snapshots`; a recompilation's [objectId] is `id:slug`. */
+@Serializable
+data class LibrarySnapshotDto(
+    val id: String,
+    val version: Int = 0,
+    val updatedAt: String? = null,
+    val fileCount: Int = 0,
+    val totalSizeBytes: Long = 0,
+    val shop: String,
+    val objectId: String,
+    val hostname: String? = null,
+    val gameName: String? = null,
+    val gameCoverUrl: String? = null,
+    /** `current` for the save being synced, `retained` for a kept older one. */
+    val status: String? = null,
 )
 
 @Serializable

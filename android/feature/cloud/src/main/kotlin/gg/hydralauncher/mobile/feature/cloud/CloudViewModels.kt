@@ -55,7 +55,7 @@ class CloudSavesViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
-    private val state = MutableStateFlow(CloudSavesUiState(active = repository.cloudActive.value))
+    private val state = MutableStateFlow(CloudSavesUiState(active = repository.savesAvailable.value))
     val uiState: StateFlow<CloudSavesUiState> = state.asStateFlow()
 
     init {
@@ -65,7 +65,7 @@ class CloudSavesViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            repository.cloudActive.collect { active ->
+            repository.savesAvailable.collect { active ->
                 state.update { it.copy(active = active) }
                 if (active) refresh()
             }

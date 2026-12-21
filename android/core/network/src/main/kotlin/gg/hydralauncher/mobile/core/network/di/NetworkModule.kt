@@ -19,6 +19,8 @@ import gg.hydralauncher.mobile.core.network.createHydraAuthApi
 import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
 import gg.hydralauncher.mobile.core.network.createSteamWebApi
+import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedInterceptor
+import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedServer
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -64,14 +66,35 @@ internal object NetworkModule {
         }
     }
 
-    /** Shares the base client's pool; the auth interceptor goes first so the logger sees the signed request. */
+    /** The URL lives on the device, like the desktop's setting, and outlives sign-outs. */
+    @Provides
+    @Singleton
+    fun selfHostedServer(@ApplicationContext context: Context, client: OkHttpClient): SelfHostedServer {
+        val prefs = context.getSharedPreferences("hydra_self_hosted", Context.MODE_PRIVATE)
+        return SelfHostedServer(
+            initialUrl = prefs.getString(SELF_HOSTED_URL, null),
+            saveUrl = { url -> prefs.edit().putString(SELF_HOSTED_URL, url).apply() },
+            client = client.newBuilder().connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build(),
+        )
+    }
+
+    private const val SELF_HOSTED_URL = "url"
+
+    /**
+     * Shares the base client's pool; the auth interceptor goes first so the logger sees the signed
+     * request, and the self-hosted one right after it, so save requests keep the token when moved.
+     */
     @Provides
     @Singleton
     @AuthenticatedClient
-    fun authenticatedClient(client: OkHttpClient, tokens: AuthTokenSource): OkHttpClient {
-        val auth = HydraAuthInterceptor(tokens, BuildConfig.HYDRA_API_URL.toHttpUrl().host)
+    fun authenticatedClient(client: OkHttpClient, tokens: AuthTokenSource, selfHosted: SelfHostedServer): OkHttpClient {
+        val apiHost = BuildConfig.HYDRA_API_URL.toHttpUrl().host
+        val auth = HydraAuthInterceptor(tokens, apiHost)
         return client.newBuilder()
-            .apply { interceptors().add(0, auth) }
+            .apply {
+                interceptors().add(0, auth)
+                interceptors().add(1, SelfHostedInterceptor(selfHosted, apiHost))
+            }
             .authenticator(auth)
             .build()
     }

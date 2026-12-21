@@ -7,6 +7,7 @@ import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.data.repository.ProfileRepository
 import gg.hydralauncher.mobile.core.data.repository.ScreenshotsRepository
+import gg.hydralauncher.mobile.core.data.repository.SelfHostedRepository
 import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.data.repository.SettingsRepository
 import gg.hydralauncher.mobile.core.model.AccountPage
@@ -15,6 +16,7 @@ import gg.hydralauncher.mobile.core.model.AppIconRequirement
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.ProfileVisibility
+import gg.hydralauncher.mobile.core.model.SelfHostedServerStatus
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
@@ -53,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val sessionRepository: SessionRepository,
     private val displayPreferences: DisplayPreferencesRepository,
+    private val selfHostedRepository: SelfHostedRepository,
     profileRepository: ProfileRepository,
     screenshotsRepository: ScreenshotsRepository,
     networkMonitor: NetworkMonitor,
@@ -111,6 +114,32 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.refreshAccount()
             if (page != AccountPage.Delete) accountUpdatedEvents.emit(Unit)
+        }
+    }
+
+    val selfHosted: StateFlow<SelfHostedServerStatus> = selfHostedRepository.status
+
+    /** Saving an address: the dialog stays open, its buttons off, until the server has been checked. */
+    private val selfHostedSavingState = MutableStateFlow(false)
+    val selfHostedSaving: StateFlow<Boolean> = selfHostedSavingState.asStateFlow()
+
+    private val selfHostedResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+    /** True once an address is saved (or removed), false when it isn't an https address. */
+    val selfHostedSaved: SharedFlow<Boolean> = selfHostedResults.asSharedFlow()
+
+    fun checkSelfHosted() {
+        viewModelScope.launch { selfHostedRepository.check() }
+    }
+
+    fun saveSelfHostedUrl(url: String) {
+        if (selfHostedSavingState.value) return
+        selfHostedSavingState.value = true
+        viewModelScope.launch {
+            try {
+                selfHostedResults.emit(selfHostedRepository.setUrl(url))
+            } finally {
+                selfHostedSavingState.value = false
+            }
         }
     }
 

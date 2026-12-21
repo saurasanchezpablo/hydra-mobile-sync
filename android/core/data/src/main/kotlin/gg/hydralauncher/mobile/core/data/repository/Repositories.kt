@@ -86,6 +86,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotPage
 import gg.hydralauncher.mobile.core.model.ScreenshotReportReason
 import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
+import gg.hydralauncher.mobile.core.model.SelfHostedServerStatus
 import gg.hydralauncher.mobile.core.model.SouvenirPage
 import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
@@ -429,8 +430,21 @@ interface RecompilationsRepository {
     suspend fun releases(objectId: String, slug: String): List<RecompilationRelease>
 }
 
+interface SelfHostedRepository {
+    val status: StateFlow<SelfHostedServerStatus>
+
+    /** Saves [url] (blank removes the server) and checks it; false when it isn't an https address. */
+    suspend fun setUrl(url: String): Boolean
+
+    /** Asks the server again what it offers. */
+    suspend fun check()
+}
+
 interface CloudRepository {
     val cloudActive: StateFlow<Boolean>
+
+    /** Saves can be shown: a Hydra Cloud subscription, or a self-hosted server set up. */
+    val savesAvailable: StateFlow<Boolean>
 
     val confirmedMembership: StateFlow<Boolean?>
 
