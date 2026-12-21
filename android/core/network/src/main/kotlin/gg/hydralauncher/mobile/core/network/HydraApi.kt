@@ -44,6 +44,7 @@ import gg.hydralauncher.mobile.core.network.model.LeaderboardBundleDto
 import gg.hydralauncher.mobile.core.network.model.LeaderboardMyGamesDto
 import gg.hydralauncher.mobile.core.network.model.LeaderboardReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
+import gg.hydralauncher.mobile.core.network.model.LibrarySnapshotDto
 import gg.hydralauncher.mobile.core.network.model.MarkChatReadRequestDto
 import gg.hydralauncher.mobile.core.network.model.MarkNotificationReadDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
@@ -568,6 +569,14 @@ interface HydraApi {
         @Query("objectId") objectId: String,
         @Query("recompilationSlug") recompilationSlug: String? = null,
     )
+
+    /** Self-hosted server only: every game's snapshots, current and retained. */
+    @GET("profile/cloud-saves/all-snapshots")
+    suspend fun allCloudSnapshots(): List<LibrarySnapshotDto>
+
+    /** Self-hosted server only: every game's backups (Hydra Cloud lists them in [subscriptionUsage]). */
+    @GET("profile/games/artifacts")
+    suspend fun allGameArtifacts(): List<GameArtifactDto>
 
     @GET("profile/games/artifacts")
     suspend fun gameArtifacts(@Query("shop") shop: String, @Query("objectId") objectId: String): List<GameArtifactDto>

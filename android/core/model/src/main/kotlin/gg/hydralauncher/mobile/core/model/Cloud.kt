@@ -71,3 +71,16 @@ data class CloudSnapshotFile(
     val sizeBytes: Long,
     val modifiedAt: Long?,
 )
+
+/** The self-hosted server that keeps cloud saves in place of Hydra Cloud, as set up in Settings. */
+data class SelfHostedServerStatus(val url: String? = null, val state: State = State.Off, val version: String? = null) {
+    enum class State {
+        /** No server: saves are Hydra Cloud's. */
+        Off,
+        Checking,
+        Online,
+        /** It answers, but without the cloud saves this app reads (or it's older than hydra-server 5.0.2). */
+        Outdated,
+        Unreachable,
+    }
+}

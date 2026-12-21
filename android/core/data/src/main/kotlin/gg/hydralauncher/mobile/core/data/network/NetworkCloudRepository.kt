@@ -17,7 +17,10 @@ import gg.hydralauncher.mobile.core.model.SnapshotVariant
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.network.HydraApi
 import gg.hydralauncher.mobile.core.network.model.EmulationSaveLabelDto
+import gg.hydralauncher.mobile.core.network.model.GameArtifactDto
 import gg.hydralauncher.mobile.core.network.model.GameArtifactLabelDto
+import gg.hydralauncher.mobile.core.network.model.LibrarySnapshotDto
+import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedServer
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
@@ -29,6 +32,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import retrofit2.HttpException
@@ -37,6 +41,7 @@ import retrofit2.HttpException
 internal class NetworkCloudRepository @Inject constructor(
     private val api: HydraApi,
     private val account: AccountRepository,
+    private val selfHosted: SelfHostedServer,
     @ApplicationScope scope: CoroutineScope,
 ) : CloudRepository {
 
@@ -44,12 +49,19 @@ internal class NetworkCloudRepository @Inject constructor(
         .map { it?.cloudSubscription()?.active == true }
         .stateIn(scope, SharingStarted.Eagerly, account.me.value?.cloudSubscription()?.active == true)
 
+    // like the desktop's stand-in subscription, but only for saves: the server keeps nothing else here
+    override val savesAvailable: StateFlow<Boolean> = combine(cloudActive, selfHosted.states) { active, server -> active || server.url != null }
+        .stateIn(scope, SharingStarted.Eagerly, cloudActive.value || selfHosted.states.value.url != null)
+
     override val confirmedMembership: StateFlow<Boolean?> = account.confirmedMembership
 
     private val changeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val changes: SharedFlow<Unit> = changeEvents.asSharedFlow()
 
-    override suspend fun cloudGames(): List<CloudGame> = coroutineScope {
+    override suspend fun cloudGames(): List<CloudGame> =
+        if (selfHosted.states.value.url != null) selfHostedGames() else hydraCloudGames()
+
+    private suspend fun hydraCloudGames(): List<CloudGame> = coroutineScope {
         val snapshots = async { api.cloudSavesUsage().cloudSaves }
         val backups = async { attempt { api.subscriptionUsage().gameArtifacts }.orEmpty() }
         val fromSnapshots = snapshots.await().map { save ->
@@ -75,12 +87,17 @@ internal class NetworkCloudRepository @Inject constructor(
                 )
             }
             .associateBy { it.gameId }
-        val games = fromSnapshots.map { game ->
-            if (game.recompilationSlug == null) game.copy(backups = legacy[game.gameId]?.backups) else game
-        }
-        val covered = games.filter { it.recompilationSlug == null }.mapTo(mutableSetOf()) { it.gameId }
-        games.sortedByDescending { it.snapshot?.updatedAt ?: 0L } +
-            legacy.values.filter { it.gameId !in covered }.sortedBy { it.title.lowercase() }
+        mergeCloudGames(fromSnapshots, legacy)
+    }
+
+    /**
+     * The self-hosted server has no `/profile/usage`: the list comes from every game's snapshots and
+     * backups instead. Backups are optional, as on Hydra Cloud (an older server may not keep them).
+     */
+    private suspend fun selfHostedGames(): List<CloudGame> = coroutineScope {
+        val snapshots = async { api.allCloudSnapshots() }
+        val backups = async { attempt { api.allGameArtifacts() }.orEmpty() }
+        selfHostedCloudGames(snapshots.await(), backups.await())
     }
 
     override suspend fun snapshot(gameId: String, recompilationSlug: String?): CloudSnapshot? =
@@ -216,3 +233,49 @@ internal class NetworkCloudRepository @Inject constructor(
         const val FROZEN_UNDELETABLE = "game/frozen-artifact-cannot-be-deleted"
     }
 }
+
+/** Snapshots first, newest first, then the games that only have backups, by title. */
+internal fun mergeCloudGames(fromSnapshots: List<CloudGame>, legacy: Map<String, CloudGame>): List<CloudGame> {
+    val games = fromSnapshots.map { game ->
+        if (game.recompilationSlug == null) game.copy(backups = legacy[game.gameId]?.backups) else game
+    }
+    val covered = games.filter { it.recompilationSlug == null }.mapTo(mutableSetOf()) { it.gameId }
+    return games.sortedByDescending { it.snapshot?.updatedAt ?: 0L } +
+        legacy.values.filter { it.gameId !in covered }.sortedBy { it.title.lowercase() }
+}
+
+internal fun selfHostedCloudGames(snapshots: List<LibrarySnapshotDto>, backups: List<GameArtifactDto>): List<CloudGame> {
+    val fromSnapshots = snapshots.filter { it.status == null || it.status == CURRENT_SNAPSHOT }.map { save ->
+        // the server keeps a recompilation as `launchboxId:slug`
+        val (objectId, slug) = if (save.shop == LibraryGame.CLASSICS_SHOP && ':' in save.objectId) {
+            save.objectId.substringBefore(':') to save.objectId.substringAfter(':')
+        } else {
+            save.objectId to null
+        }
+        CloudGame(
+            gameId = Game.id(save.shop, objectId),
+            title = save.gameName?.takeIf { it.isNotBlank() } ?: objectId,
+            iconUrl = save.gameCoverUrl,
+            recompilationSlug = slug,
+            snapshot = CloudSnapshotSummary(save.fileCount, save.totalSizeBytes, save.updatedAt?.let(::parseInstant) ?: 0L, save.hostname),
+            backups = null,
+        )
+    }
+    val legacy = backups
+        .filter { it.shop != null && it.objectId != null }
+        .groupBy { Game.id(it.shop!!, it.objectId!!) }
+        .mapValues { (gameId, artifacts) ->
+            val named = artifacts.firstOrNull { !it.gameName.isNullOrBlank() }
+            CloudGame(
+                gameId = gameId,
+                title = named?.gameName ?: gameId.substringAfter(':'),
+                iconUrl = artifacts.firstNotNullOfOrNull { it.gameCoverUrl },
+                recompilationSlug = null,
+                snapshot = null,
+                backups = CloudBackupsSummary(artifacts.size, artifacts.sumOf { it.artifactLengthInBytes }),
+            )
+        }
+    return mergeCloudGames(fromSnapshots, legacy)
+}
+
+private const val CURRENT_SNAPSHOT = "current"

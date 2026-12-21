@@ -1,0 +1,5 @@
+[
+  {"id":"a1","artifactLengthInBytes":100,"downloadOptionTitle":null,"createdAt":"2026-01-03T10:00:00+00:00","updatedAt":"2026-01-03T10:00:00+00:00","hostname":"desk","downloadCount":0,"label":null,"isFrozen":false,"shop":"steam","objectId":"620","gameName":"Portal 2","gameCoverUrl":null},
+  {"id":"a2","artifactLengthInBytes":50,"downloadOptionTitle":null,"createdAt":"2026-01-02T10:00:00+00:00","updatedAt":"2026-01-02T10:00:00+00:00","hostname":"desk","downloadCount":0,"label":"before boss","isFrozen":true,"shop":"steam","objectId":"620","gameName":"Portal 2","gameCoverUrl":null},
+  {"id":"a3","artifactLengthInBytes":70,"downloadOptionTitle":null,"createdAt":"2026-01-02T10:00:00+00:00","updatedAt":"2026-01-02T10:00:00+00:00","hostname":"laptop","downloadCount":1,"label":null,"isFrozen":false,"shop":"steam","objectId":"400","gameName":null,"gameCoverUrl":null}
+]

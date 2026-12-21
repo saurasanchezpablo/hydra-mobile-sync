@@ -34,6 +34,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +60,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.NetworkImage
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
+import gg.hydralauncher.mobile.core.model.SelfHostedServerStatus
 import gg.hydralauncher.mobile.core.model.UserSettings
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.ScrollToTopOnTabReselect
@@ -76,21 +78,48 @@ internal fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val selfHosted by viewModel.selfHosted.collectAsStateWithLifecycle()
+    val selfHostedSaving by viewModel.selfHostedSaving.collectAsStateWithLifecycle()
+    var editingSelfHosted by rememberSaveable { mutableStateOf(false) }
+    var selfHostedInvalid by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(viewModel) {
+        viewModel.selfHostedSaved.collect { saved ->
+            selfHostedInvalid = !saved
+            if (saved) editingSelfHosted = false
+        }
+    }
     SettingsContent(
         uiState = uiState,
+        selfHosted = selfHosted,
         onMyProfileClick = onMyProfileClick,
         onSectionClick = onSectionClick,
         onCloudSavesClick = onCloudSavesClick,
+        onSelfHostedClick = {
+            selfHostedInvalid = false
+            editingSelfHosted = true
+            viewModel.checkSelfHosted()
+        },
         onSignOut = viewModel::signOut,
     )
+    if (editingSelfHosted) {
+        SelfHostedServerDialog(
+            status = selfHosted,
+            saving = selfHostedSaving,
+            invalid = selfHostedInvalid,
+            onSave = viewModel::saveSelfHostedUrl,
+            onDismiss = { editingSelfHosted = false },
+        )
+    }
 }
 
 @Composable
 internal fun SettingsContent(
     uiState: SettingsUiState,
+    selfHosted: SelfHostedServerStatus,
     onMyProfileClick: (me: UserSummary) -> Unit,
     onSectionClick: (SettingsSection) -> Unit,
     onCloudSavesClick: () -> Unit,
+    onSelfHostedClick: () -> Unit,
     onSignOut: () -> Unit,
 ) {
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
@@ -124,9 +153,20 @@ internal fun SettingsContent(
                         item {
                             CloudCard(
                                 settings = settings,
+                                selfHosted = selfHosted.url != null,
                                 onClick = onCloudSavesClick,
                                 modifier = Modifier.padding(top = 12.dp),
                             )
+                        }
+                        item {
+                            HydraCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                                SettingsRow(
+                                    icon = HydraIcons.Sync,
+                                    title = stringResource(R.string.settings_self_hosted),
+                                    subtitle = selfHostedLine(selfHosted),
+                                    onClick = onSelfHostedClick,
+                                )
+                            }
                         }
                     }
                     item {
@@ -228,6 +268,7 @@ private val AccountBannerScrim = Brush.horizontalGradient(
 @Composable
 private fun CloudCard(
     settings: UserSettings,
+    selfHosted: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -250,6 +291,7 @@ private fun CloudCard(
             val cloud = settings.cloud
             val date = cloud?.let { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.expiresAt)) }
             val subtitle = when {
+                selfHosted && cloud?.active != true -> stringResource(R.string.settings_cloud_self_hosted)
                 cloud == null -> stringResource(R.string.settings_cloud_not_subscribed)
                 cloud.renewing -> stringResource(R.string.settings_cloud_renews_on, date.orEmpty())
                 cloud.active -> stringResource(R.string.settings_cloud_active_until, date.orEmpty())
