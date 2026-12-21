@@ -49,6 +49,7 @@ The apps are in testing.
 
 - See your cloud saves and manage their backups
 - Accept Hydra Cloud gifts
+- Keep your cloud saves on your own [hydra-server](https://github.com/GameOneDev/hydra-server) instead, as in the self-hosted desktop launcher (Android for now)
 
 ## Repository
 
