@@ -2064,11 +2064,12 @@ Files: `CloudScreens.kt`, `CloudViewModels.kt`, `CloudGiftPrompt.kt`, `navigatio
 - [ ] Accept: single-flight; success -> prompt closes, snackbar "Hydra Cloud is active. Enjoy!"; failure -> prompt stays, snackbar "Couldn't accept the gift. Try again." — `CloudGiftPrompt.kt:57-65,165-178`
   ↳ iOS: a failed accept is said inside the prompt (a red line under the buttons, announced to VoiceOver) rather than in a toast, which the app draws under sheets. Single flight, close on success and the success toast match.
 
+- [ ] ⚠︎ Self-hosted server (not on iOS yet): with a server set in Settings, every `profile/cloud-saves/*`, `profile/games/artifacts*` and `profile/emulation-saves*` request goes to it with the official token, only once its `/capabilities` lists the feature (`cloud-saves-v2` and `emulation-saves` also need `launcher-5`; an Epic game needs `cloud-saves-v2-epic`, a recompilation `cloud-saves-v2-recompilation`); missing or unreachable means the request fails, never Hydra Cloud. The Cloud saves list then comes from `profile/cloud-saves/all-snapshots` (status `current`) and `profile/games/artifacts`, and the screen opens without a subscription — `SelfHostedServer.kt`, `SelfHostedInterceptor.kt`, `NetworkCloudRepository.kt` (`selfHostedCloudGames`, `savesAvailable`)
+  ↳ iOS: not ported: this fork has no Mac to build or test the iOS side. Port `SelfHostedServer` into HydraNetwork's request path, with the same tests and fixtures (`SelfHostedServerTest.kt`, `SelfHostedCloudGamesTest.kt`, `self_hosted_*.json`).
+
 ### Possible gaps (no iOS equivalent planned)
 - Global gift prompt is an app-root overlay driven by notifications changes and lifecycle start, not an `AppRoute`; AGENTS.md/AppRoute only list `cloudGift(giftId:)`, so the prompt (and `OpenCloudGifts` suppression) needs an App-target owner — `CloudGiftPrompt.kt:47`, `HydraApp.kt:392`
   ↳ iOS: `TabShell` attaches `.cloudGiftPrompt(dependencies:)`; it rechecks when the app returns from the background (Android's Activity ON_START).
-- [ ] ⚠︎ Self-hosted server (not on iOS yet): with a server set in Settings, every `profile/cloud-saves/*`, `profile/games/artifacts*` and `profile/emulation-saves*` request goes to it with the official token, only once its `/capabilities` lists the feature (`cloud-saves-v2` and `emulation-saves` also need `launcher-5`; an Epic game needs `cloud-saves-v2-epic`, a recompilation `cloud-saves-v2-recompilation`); missing or unreachable means the request fails, never Hydra Cloud. The Cloud saves list then comes from `profile/cloud-saves/all-snapshots` (status `current`) and `profile/games/artifacts`, and the screen opens without a subscription — `SelfHostedServer.kt`, `SelfHostedInterceptor.kt`, `NetworkCloudRepository.kt` (`selfHostedCloudGames`, `savesAvailable`)
-  ↳ iOS: not ported: this fork has no Mac to build or test the iOS side. Port `SelfHostedServer` into HydraNetwork's request path, with the same tests and fixtures (`SelfHostedServerTest.kt`, `SelfHostedCloudGamesTest.kt`, `self_hosted_*.json`).
 - Cloud gift message HTML via `Html.fromHtml` -> plain text (iOS needs an HTML-to-text equivalent) — `CloudScreens.kt:975-984`
   ↳ iOS: `AttributedString.fromHtml`, trimmed, in curly quotes.
 ## search (`feature/search`)
@@ -2284,6 +2285,8 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - [x] ⚠︎ Unblock guard: ignored if already unblocking that id; on success user removed from list (`filterNot` on latest state, safe vs. concurrent updates); on failure list unchanged and unblocking flag cleared — `BlockedUsersViewModel.kt:58-74`
 - [x] Snackbar: "%1$s is unblocked" (`blocked_unblocked`, displayName) / "Couldn't unblock. Try again." (`blocked_unblock_failed`) — `BlockedUsersScreen.kt:56-65`, `BlockedUsersViewModel.kt:72`
 - [x] No pull-to-refresh, no paging — (module-wide)
+- [ ] Self-hosted server row (not on iOS yet): signed in only, under the Hydra Cloud card; subtitle is the server's state ("Not set up", "Checking…", "Connected · hydra-server %1$s", too old, unreachable). Tap -> checks the server again and opens a dialog: address field, Save, and Remove when one is set (Cancel otherwise); an address that isn't https shows `settings_self_hosted_invalid` (plain http is refused: no cleartext traffic, and the server gets the official token) and keeps the dialog. The Hydra Cloud card says "Saves on your self-hosted server" when a server is set and there's no active subscription — `SettingsScreen.kt`, `SelfHostedServerDialog.kt`, `SettingsViewModel.kt` (`saveSelfHostedUrl`)
+  ↳ iOS: not ported, see the cloud section.
 
 ### Possible gaps (no iOS equivalent planned)
 - `AppRoute.settingsSection`, `.blockedUsers`, `.cloudSaves`, `.profile` all exist: none missing.
@@ -2291,8 +2294,6 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - Sign-in hosts and `ACCOUNT_UPDATED` callback matching live in `SessionManager.kt:83-88`; iOS WKWebView needs `decidePolicyFor` equivalent for `hydralauncher://update-account` — no AGENTS.md mention (verify it is ported).
 - Locale-based legal URL (`LegalLinks.kt:10-17`): AGENTS.md says English only, so the pt-BR branch is probably intentionally dropped; confirm.
   ↳ iOS: kept; `LegalLinks` uses `/pt-BR/` for a Portuguese device.
-- [ ] Self-hosted server row (not on iOS yet): signed in only, under the Hydra Cloud card; subtitle is the server's state ("Not set up", "Checking…", "Connected · hydra-server %1$s", too old, unreachable). Tap -> checks the server again and opens a dialog: address field, Save, and Remove when one is set (Cancel otherwise); an address that isn't http(s) shows `settings_self_hosted_invalid` and keeps the dialog. The Hydra Cloud card says "Saves on your self-hosted server" when a server is set and there's no active subscription — `SettingsScreen.kt`, `SelfHostedServerDialog.kt`, `SettingsViewModel.kt` (`saveSelfHostedUrl`)
-  ↳ iOS: not ported, see the cloud section.
 - Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; iOS conventions (glass, matched transition) not specified.
 - `ScrollToTopOnTabReselect` (`SettingsScreen.kt:104`): iOS tab-reselect behaviour only implicitly covered.
   ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead. HydraUI's `scrollToTopOnTabReselect(firstRow:)` does the same for any `List`, and replaces that reader when Settings adopts it.
