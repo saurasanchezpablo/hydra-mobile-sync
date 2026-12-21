@@ -13,7 +13,7 @@
 
 </div>
 
-Hydra Mobile is two native apps with the same features: Kotlin and Jetpack Compose on Android, Swift and SwiftUI on iOS. They use the same Hydra account as the desktop app. Games are installed and played in Hydra on your PC; the phone is for everything around them.
+Hydra Mobile is two native apps with the same features: Kotlin and Jetpack Compose on Android, Swift and SwiftUI on iOS. They use the same Hydra account as the desktop app. Games are installed and played in Hydra on your PC; the phone is for everything around them, and on Android it can also run the Windows games you put on it.
 
 The apps are in testing.
 
@@ -50,6 +50,12 @@ The apps are in testing.
 - See your cloud saves and manage their backups
 - Accept Hydra Cloud gifts
 - Keep your cloud saves on your own [hydra-server](https://github.com/GameOneDev/hydra-server) instead, as in the self-hosted desktop launcher (Android for now)
+
+### Play on the phone (Android)
+
+- Run a Windows game from its page, from a folder on the phone, with the player built into the app ([Amphora](https://github.com/amphora-dev/amphora)) or in the [GameNative](https://github.com/utkarshdalal/GameNative) app; you choose for each game
+- Time played in the built-in player is added to your library
+- The built-in player needs Android 12 and Adreno 7xx or 8xx graphics; GameNative needs Android 11 here
 
 ## Repository
 

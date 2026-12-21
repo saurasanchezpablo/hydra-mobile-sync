@@ -108,6 +108,7 @@ dependencies {
     implementation(projects.feature.settings)
     implementation(projects.feature.profile)
     implementation(projects.feature.game)
+    implementation(projects.feature.play)
     implementation(projects.feature.notifications)
     implementation(projects.feature.screenshots)
     implementation(projects.feature.leaderboards)

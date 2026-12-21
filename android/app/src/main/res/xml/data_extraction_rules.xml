@@ -2,17 +2,24 @@
 <!--
     The session is sealed with a Keystore key that never leaves the device, so a restored
     copy can't be opened; the web view's cookies and storage may hold sign-in state. Offline
-    copies of the account (profile, library, friends) stay on this device too.
+    copies of the account (profile, library, friends) stay on this device too, and so does
+    everything about the Windows games set up on it, which is far too big for a backup.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="hydra_auth.xml" />
         <exclude domain="root" path="app_webview/" />
         <exclude domain="file" path="offline/" />
+        <exclude domain="file" path="amphora/" />
+        <exclude domain="file" path="covers/" />
+        <exclude domain="sharedpref" path="hydra_play.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="hydra_auth.xml" />
         <exclude domain="root" path="app_webview/" />
         <exclude domain="file" path="offline/" />
+        <exclude domain="file" path="amphora/" />
+        <exclude domain="file" path="covers/" />
+        <exclude domain="sharedpref" path="hydra_play.xml" />
     </device-transfer>
 </data-extraction-rules>

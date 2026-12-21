@@ -1,0 +1,117 @@
+package gg.hydralauncher.mobile.feature.play
+
+import android.net.Uri
+import android.os.Environment
+import android.provider.DocumentsContract
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.model.Game
+import java.io.File
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@HiltViewModel
+internal class PlayViewModel @Inject constructor(
+    private val store: PlaySetupStore,
+    private val gameNative: GameNative,
+    val player: HydraPlayer,
+) : ViewModel() {
+    val setups: StateFlow<Map<String, PlaySetup>> = store.setups
+
+    private val _support = MutableStateFlow<PlayerSupport?>(null)
+
+    /** Whether the built-in player works here; null until [checkSupport] has answered. */
+    val support: StateFlow<PlayerSupport?> = _support.asStateFlow()
+
+    private val _programs = MutableStateFlow<List<File>?>(null)
+
+    /** What can start the game in its folder; null until looked up. */
+    val programs: StateFlow<List<File>?> = _programs.asStateFlow()
+
+    private val _folderError = MutableStateFlow<Int?>(null)
+    val folderError: StateFlow<Int?> = _folderError.asStateFlow()
+
+    private val resultChannel = Channel<PlayResult>(Channel.BUFFERED)
+    val results: Flow<PlayResult> = resultChannel.receiveAsFlow()
+
+    val gameNativeInstalled: Boolean get() = gameNative.isInstalled
+
+    private var playJob: Job? = null
+
+    fun checkSupport() {
+        viewModelScope.launch { _support.value = player.support() }
+    }
+
+    fun play(activity: ComponentActivity, game: Game) {
+        if (playJob?.isActive == true) return
+        playJob = viewModelScope.launch {
+            val setup = store.setups.value[game.id]
+            resultChannel.send(
+                when (setup?.player) {
+                    null -> PlayResult.NeedsSetup
+                    GamePlayer.Hydra -> player.play(activity, game.id, game.title)
+                    GamePlayer.GameNative -> gameNative.play(activity, identify(game.id, setup))
+                },
+            )
+        }
+    }
+
+    fun openGameNative(activity: ComponentActivity) {
+        gameNative.open(activity)
+    }
+
+    fun loadPrograms(folder: String) {
+        viewModelScope.launch {
+            _programs.value = withContext(Dispatchers.IO) { findPrograms(File(folder)) }
+        }
+    }
+
+    fun chooseFolder(gameId: String, tree: Uri) {
+        viewModelScope.launch {
+            val storage = Environment.getExternalStorageDirectory()
+            val folder = pickedFolder(tree.authority, DocumentsContract.getTreeDocumentId(tree), storage)
+                ?: return@launch refuseFolder(R.string.play_files_not_on_phone)
+            val found = withContext(Dispatchers.IO) { findPrograms(folder) }
+            val program = found.firstOrNull() ?: return@launch refuseFolder(R.string.play_files_none)
+            _folderError.value = null
+            _programs.value = found
+            val fallback = if (player.support() == PlayerSupport.Unsupported) GamePlayer.GameNative else GamePlayer.Hydra
+            store.update(gameId) {
+                if (it?.folder == folder.path && it.exe == program.path) it else PlaySetup(folder.path, program.path, it?.player ?: fallback)
+            }
+            choosePlayer(gameId, store.setups.value.getValue(gameId).player)
+        }
+    }
+
+    private fun refuseFolder(@StringRes reason: Int) {
+        _folderError.value = reason
+    }
+
+    /** Another program has its own saves and play time in the built-in player, so it links anew. */
+    fun chooseProgram(gameId: String, program: File) =
+        store.update(gameId) { if (it?.exe == program.path) it else it?.copy(exe = program.path, engineGameId = null, reportedSeconds = 0) }
+
+    fun choosePlayer(gameId: String, player: GamePlayer) {
+        store.update(gameId) { it?.copy(player = player) }
+        val setup = store.setups.value[gameId]
+        if (player == GamePlayer.GameNative && setup != null) viewModelScope.launch { identify(gameId, setup) }
+    }
+
+    private suspend fun identify(gameId: String, setup: PlaySetup): PlaySetup {
+        val identified = withContext(Dispatchers.IO) { gameNative.identify(setup) }
+        store.update(gameId) { it?.copy(gameNativeId = identified.gameNativeId) }
+        return identified
+    }
+}

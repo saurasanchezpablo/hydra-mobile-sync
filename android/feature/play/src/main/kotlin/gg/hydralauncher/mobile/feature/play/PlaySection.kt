@@ -1,0 +1,143 @@
+package gg.hydralauncher.mobile.feature.play
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.amphora.sdk.AmphoraSdk
+import app.amphora.sdk.session.EndedSession
+import app.amphora.sdk.session.LaunchStep
+import app.amphora.sdk.session.SessionState
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraIconButton
+import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
+import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
+import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import kotlinx.coroutines.launch
+
+/** The game page's Play button. Nothing for console classics, or before Android 11. */
+@Composable
+fun PlaySection(game: Game) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || game.isClassic) return
+    val viewModel: PlayViewModel = hiltViewModel()
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val setups by viewModel.setups.collectAsStateWithLifecycle()
+    val setup = setups[game.id]
+    var sheetOpen by rememberSaveable { mutableStateOf(false) }
+
+    val snackbar = LocalSnackbarHostState.current
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.results.collect { result ->
+            when (result) {
+                PlayResult.Started -> Unit
+                PlayResult.NeedsSetup -> sheetOpen = true
+                PlayResult.Busy -> launch { snackbar.showSnackbar(resources.getString(R.string.play_busy)) }
+                is PlayResult.Failed -> launch {
+                    snackbar.showSnackbar(
+                        result.reason?.let { resources.getString(R.string.play_failed_reason, it) } ?: resources.getString(R.string.play_failed),
+                    )
+                }
+            }
+        }
+    }
+
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val sdk = if (setup?.player == GamePlayer.Hydra) viewModel.player.sdk else null
+        val session = sdk?.sessions?.state?.collectAsStateWithLifecycle()?.value
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            HydraButton(
+                text = stringResource(
+                    when {
+                        setup == null -> R.string.play_on_phone
+                        session is SessionState.Launching -> R.string.play_starting
+                        session != null && isRunning(session, setup) -> R.string.play_resume
+                        else -> R.string.play_now
+                    },
+                ),
+                onClick = { if (setup == null) sheetOpen = true else viewModel.play(activity, game) },
+                style = if (setup == null) HydraButtonStyle.Outline else HydraButtonStyle.Primary,
+                leadingIcon = HydraIcons.Play,
+                enabled = session !is SessionState.Launching,
+                modifier = Modifier.weight(1f),
+            )
+            if (setup != null) {
+                HydraIconButton(
+                    icon = HydraIcons.Sliders,
+                    contentDescription = stringResource(R.string.play_options),
+                    onClick = { sheetOpen = true },
+                    size = 48.dp,
+                )
+            }
+        }
+        if (session is SessionState.Launching && (session.step == LaunchStep.Template || session.step == LaunchStep.Shaders)) {
+            Text(stringResource(R.string.play_preparing), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+        }
+        val ended = (session as? SessionState.Idle)?.last?.takeIf { it.gameId != null && it.gameId == setup?.engineGameId }
+        if (ended != null && (ended.problem != null || !ended.reachedDesktop)) CrashNote(sdk, ended)
+    }
+
+    if (sheetOpen) {
+        PlaySheet(
+            game = game,
+            setup = setup,
+            viewModel = viewModel,
+            activity = activity,
+            onPlay = {
+                sheetOpen = false
+                viewModel.play(activity, game)
+            },
+            onDismiss = { sheetOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun CrashNote(sdk: AmphoraSdk, ended: EndedSession) {
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            ended.problem?.let { stringResource(R.string.play_crashed_reason, stringResource(it.labelRes)) } ?: stringResource(R.string.play_crashed),
+            style = MaterialTheme.typography.bodySmall,
+            color = HydraColors.ErrorText,
+            modifier = Modifier.weight(1f),
+        )
+        HydraTextButton(stringResource(R.string.play_share_log), onClick = { context.shareLog(sdk, ended.id) })
+    }
+}
+
+private fun Context.shareLog(sdk: AmphoraSdk, sessionId: String) {
+    val uri = sdk.logs.shareUri(sessionId)
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    // The chooser only passes the read grant on with the clip.
+    send.clipData = ClipData.newRawUri(null, uri)
+    startActivity(Intent.createChooser(send, null))
+}

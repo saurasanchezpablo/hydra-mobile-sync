@@ -6,6 +6,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.LeaderboardPeriod
 import gg.hydralauncher.mobile.core.model.LeaderboardScope
 import gg.hydralauncher.mobile.core.model.LibraryGame
@@ -82,6 +83,7 @@ fun NavGraphBuilder.gameScreen(
     onRankingClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope, metricId: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
     gameMenu: @Composable (gameId: String, open: Boolean, onOpened: () -> Unit) -> Unit,
+    playSection: @Composable (game: Game) -> Unit,
     onNextSuggestion: (gameId: String) -> Unit,
 ) {
     composable<GameRoute> {
@@ -98,6 +100,7 @@ fun NavGraphBuilder.gameScreen(
                 onRankingClick = onRankingClick,
                 onRecompilationClick = onRecompilationClick,
                 gameMenu = gameMenu,
+                playSection = playSection,
                 onNextSuggestion = onNextSuggestion,
             )
         }

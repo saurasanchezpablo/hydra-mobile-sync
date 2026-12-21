@@ -608,6 +608,13 @@ Opened from a profile's game list when the viewer can compare, else that tap ope
 - Fullscreen souvenir viewer is opened as local state, not a route (`AchievementsScreen.kt:165`): no AppRoute case needed, but iOS must use the ported core/ui `FullscreenImageViewer` equivalent (gallery viewer) as an in-screen cover.
 - System back closes search mode via `BackHandler` (`AchievementsScreen.kt:307`): iOS has no system back; needs an explicit close/back button and swipe-back handling (swipe-back would pop the screen rather than close search).
 - Open-game from the compare screen (`CompareAchievementsScreen.kt:100`, `GameNavigation.kt:111`) pops/pushes via `onGameClick`: maps to `AppRoute.game(gameId:)`; confirm it pushes (Android passes the same `onGameClick` as elsewhere) rather than popping back to an existing game screen.
+## play (`feature/play`)
+
+Android only. iOS doesn't let an app run native code it downloaded, which is how the built-in player works, and GameNative is an Android app. The game page on iOS has no Play button and nothing in its place.
+
+- What iOS leaves out: the Play button and its sheet (`PlaySection.kt`, `PlaySheet.kt`), the access to all files it asks for, and the playtime it sends with `PUT profile/games/{shop}/{objectId}` (`PlaytimeReporter.kt`).
+- What iOS still shows: time played on an Android phone, which reaches the library like time played on a PC.
+
 ## friends (`feature/friends`)
 Part A: everything except `chat/` (conversation row/list items, MessagesViewModel, ConversationScreen, OfficialChatScreen are Part B). Files: FriendsScreen.kt (FS), FriendsViewModel.kt (VM), AddFriendSheet.kt (AF), FriendActionsSheet.kt (FA), navigation/FriendsNavigation.kt (FN), navigation/ConversationNavigation.kt (CN). No analytics events, no haptics anywhere in Part A.
 

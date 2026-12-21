@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_on_phone">Jugar en este teléfono</string>
+    <string name="play_now">Jugar</string>
+    <string name="play_resume">Volver al juego</string>
+    <string name="play_starting">Iniciando…</string>
+    <string name="play_preparing">Preparándolo todo. La primera vez tarda más.</string>
+    <string name="play_options">Opciones de juego</string>
+    <string name="play_busy">Hay otro juego abierto. Ciérralo primero.</string>
+    <string name="play_failed">No se pudo iniciar el juego.</string>
+    <string name="play_failed_reason">No se pudo iniciar el juego: %1$s</string>
+    <string name="play_crashed">El juego se cerró antes de iniciarse.</string>
+    <string name="play_crashed_reason">El juego se cerró con un error: %1$s</string>
+    <string name="play_share_log">Compartir registro</string>
+    <string name="play_access_message">Hydra necesita acceso a todos los archivos para leer la carpeta del juego y dejar que el juego guarde en ella.</string>
+    <string name="play_access_button">Permitir acceso</string>
+    <string name="play_files">Archivos del juego</string>
+    <string name="play_files_message">Elige la carpeta con la versión para Windows de este juego.</string>
+    <string name="play_files_choose">Elegir carpeta</string>
+    <string name="play_files_change">Cambiar carpeta</string>
+    <string name="play_files_not_on_phone">Elige una carpeta del almacenamiento del teléfono o de una tarjeta de memoria.</string>
+    <string name="play_files_none">No hay ningún programa de Windows en esa carpeta.</string>
+    <string name="play_files_missing">Los archivos del juego ya no están ahí. Vuelve a elegir la carpeta.</string>
+    <string name="play_program">Programa que se inicia</string>
+    <string name="play_installer_note">Esto es un instalador. Instala el juego en la unidad D, que es el almacenamiento del teléfono, y luego elige la carpeta donde se instaló.</string>
+    <string name="play_player">Jugar con</string>
+    <string name="play_player_hydra_note">Funciona dentro de esta app</string>
+    <string name="play_player_gamenative_note">Se abre en la app GameNative</string>
+    <string name="play_unsupported">Este teléfono no puede ejecutar juegos dentro de Hydra. Hace falta Android 12 y un Snapdragon con gráficos Adreno 7xx u 8xx.</string>
+    <string name="play_untested">Los juegos no se han probado con el chip gráfico de este teléfono, así que puede que no funcionen.</string>
+    <string name="play_runtime_message">Hydra necesita descargar %1$s una sola vez para ejecutar juegos de Windows. Ocupa %2$s.</string>
+    <string name="play_runtime_download">Descargar</string>
+    <string name="play_runtime_downloading">Descargando… %1$d%%</string>
+    <string name="play_runtime_installing">Instalando… %1$d%%</string>
+    <string name="play_runtime_cancel">Cancelar</string>
+    <string name="play_runtime_failed">La descarga no terminó. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="play_runtime_no_space">No hay suficiente espacio libre. Hacen falta %1$s.</string>
+    <string name="play_runtime_retry">Reintentar</string>
+    <string name="play_gamenative_missing">GameNative no está instalado en este teléfono.</string>
+    <string name="play_gamenative_get">Obtener GameNative</string>
+    <string name="play_gamenative_steps">Haz esto una vez: en GameNative, añade esta carpeta como juego personalizado:\n%1$s\nDespués, Jugar lo abre. El tiempo jugado en GameNative no se suma en Hydra.</string>
+    <string name="play_gamenative_open">Abrir GameNative</string>
+</resources>

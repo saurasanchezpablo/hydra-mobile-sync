@@ -97,6 +97,7 @@ import gg.hydralauncher.mobile.feature.library.navigation.navigateToHiddenGames
 import gg.hydralauncher.mobile.feature.notifications.navigation.navigateToNotifications
 import gg.hydralauncher.mobile.feature.notifications.navigation.notificationsScreen
 import gg.hydralauncher.mobile.feature.onboarding.OnboardingRoute
+import gg.hydralauncher.mobile.feature.play.PlaySection
 import gg.hydralauncher.mobile.feature.profile.navigation.ProfileRoute
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfile
 import gg.hydralauncher.mobile.feature.profile.navigation.navigateToProfileFriends
@@ -355,6 +356,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onRankingClick = navController::navigateToGameLeaderboard,
                             onRecompilationClick = navController::navigateToRecompilation,
                             gameMenu = { gameId, open, onOpened -> LibraryGameMenu(gameId, open, onOpened) },
+                            playSection = { game -> PlaySection(game) },
                             onNextSuggestion = navController::replaceWithSurpriseGame,
                         )
                         profileScreen(

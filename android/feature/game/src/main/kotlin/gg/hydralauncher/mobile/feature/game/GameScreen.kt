@@ -194,6 +194,7 @@ internal fun GameScreen(
     onRankingClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope, metricId: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
     gameMenu: @Composable (gameId: String, open: Boolean, onOpened: () -> Unit) -> Unit,
+    playSection: @Composable (game: Game) -> Unit,
     onNextSuggestion: (gameId: String) -> Unit = {},
     viewModel: GameViewModel = hiltViewModel(),
     rankingViewModel: GameRankingViewModel = hiltViewModel(),
@@ -282,6 +283,7 @@ internal fun GameScreen(
             } else {
                 null
             },
+            playSection = playSection,
             rankingSection = if (ranking.visible) {
                 { game ->
                     GameRankingSection(
@@ -379,6 +381,7 @@ internal fun GameContent(
     unmetered: Boolean,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
+    playSection: @Composable (game: Game) -> Unit,
     rankingSection: (@Composable (game: Game) -> Unit)?,
     recompilationsSection: (@Composable () -> Unit)?,
     onBack: () -> Unit,
@@ -455,6 +458,7 @@ internal fun GameContent(
                             unmetered = unmetered,
                             onScreenshotClick = onScreenshotClick,
                             onScreenshotsClick = onScreenshotsClick,
+                            playSection = playSection,
                             rankingSection = rankingSection,
                             recompilationsSection = recompilationsSection,
                             listState = listState,
@@ -535,6 +539,7 @@ private fun GameDetailsList(
     unmetered: Boolean,
     onScreenshotClick: (screenshot: ScreenshotRef, browse: List<ScreenshotRef>) -> Unit,
     onScreenshotsClick: (title: String, mine: Boolean) -> Unit,
+    playSection: @Composable (game: Game) -> Unit,
     rankingSection: (@Composable (game: Game) -> Unit)?,
     recompilationsSection: (@Composable () -> Unit)?,
     listState: androidx.compose.foundation.lazy.LazyListState,
@@ -609,6 +614,7 @@ private fun GameDetailsList(
                 stats = details.stats,
             )
         }
+        item(key = "play") { playSection(details.game) }
         if (details.media.isNotEmpty()) {
             item(key = "media") { MediaCarousel(details.media, unmetered, Modifier.padding(top = SectionGap)) }
         }
