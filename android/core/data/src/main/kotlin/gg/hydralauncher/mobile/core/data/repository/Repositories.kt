@@ -433,7 +433,7 @@ interface RecompilationsRepository {
 interface SelfHostedRepository {
     val status: StateFlow<SelfHostedServerStatus>
 
-    /** Saves [url] (blank removes the server) and checks it; false when it isn't an http(s) address. */
+    /** Saves [url] (blank removes the server) and checks it; false when it isn't an https address. */
     suspend fun setUrl(url: String): Boolean
 
     /** Asks the server again what it offers. */

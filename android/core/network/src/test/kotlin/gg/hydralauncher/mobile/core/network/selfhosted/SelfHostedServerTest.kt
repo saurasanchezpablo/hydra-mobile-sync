@@ -51,7 +51,8 @@ class SelfHostedServerTest {
         override fun dispatch(request: RecordedRequest) = block(request)
     }
 
-    // both mock servers listen on this machine: Hydra is reached as localhost, the server as 127.0.0.1
+    // plain http here: the mock servers have no TLS, and https is enforced in setUrl, not on a stored URL.
+    // Both mock servers listen on this machine: Hydra is reached as localhost, the server as 127.0.0.1
     private fun server(url: String? = selfHosted.url("/base/").newBuilder().host("127.0.0.1").build().toString()) =
         SelfHostedServer(url, { saved += it }, OkHttpClient())
 
@@ -104,12 +105,12 @@ class SelfHostedServerTest {
             "https://api.example.com/profile/games/artifacts?shop=steam&objectId=1%202".toHttpUrl(),
         )
         assertEquals("https://saves.example.com/hydra/profile/games/artifacts?shop=steam&objectId=1%202", moved.toString())
-        val bare = SelfHostedServer.onServer("http://192.168.1.2:8080".toHttpUrl(), "https://api.example.com/profile/emulation-saves/x".toHttpUrl())
-        assertEquals("http://192.168.1.2:8080/profile/emulation-saves/x", bare.toString())
+        val bare = SelfHostedServer.onServer("https://192.168.1.2:8443".toHttpUrl(), "https://api.example.com/profile/emulation-saves/x".toHttpUrl())
+        assertEquals("https://192.168.1.2:8443/profile/emulation-saves/x", bare.toString())
     }
 
     @Test
-    fun acceptsOnlyHttpAddresses() {
+    fun acceptsOnlyHttpsAddresses() {
         assertEquals("https://saves.example.com/", SelfHostedServer.normalize("  https://saves.example.com//  ").toString())
         assertNull(SelfHostedServer.normalize("   "))
         assertNull(SelfHostedServer.normalize("saves.example.com"))
@@ -117,6 +118,7 @@ class SelfHostedServerTest {
         assertNull(SelfHostedServer.normalize("javascript:alert(1)"))
         val server = server(null)
         assertFalse(server.setUrl("ftp://x"))
+        assertFalse(server.setUrl("http://192.168.1.2:8080"))
         assertTrue(saved.isEmpty())
         assertTrue(server.setUrl("https://saves.example.com/"))
         assertTrue(server.setUrl(""))

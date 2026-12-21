@@ -51,7 +51,9 @@ internal class NetworkCloudRepository @Inject constructor(
 
     // like the desktop's stand-in subscription, but only for saves: the server keeps nothing else here
     override val savesAvailable: StateFlow<Boolean> = combine(cloudActive, selfHosted.states) { active, server -> active || server.url != null }
-        .stateIn(scope, SharingStarted.Eagerly, cloudActive.value || selfHosted.states.value.url != null)
+        .stateIn(scope, SharingStarted.Eagerly, cloudActive.value || selfHostedSet)
+
+    private val selfHostedSet: Boolean get() = selfHosted.states.value.url != null
 
     override val confirmedMembership: StateFlow<Boolean?> = account.confirmedMembership
 
@@ -59,7 +61,7 @@ internal class NetworkCloudRepository @Inject constructor(
     override val changes: SharedFlow<Unit> = changeEvents.asSharedFlow()
 
     override suspend fun cloudGames(): List<CloudGame> =
-        if (selfHosted.states.value.url != null) selfHostedGames() else hydraCloudGames()
+        if (selfHostedSet) selfHostedGames() else hydraCloudGames()
 
     private suspend fun hydraCloudGames(): List<CloudGame> = coroutineScope {
         val snapshots = async { api.cloudSavesUsage().cloudSaves }

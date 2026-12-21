@@ -92,8 +92,8 @@
     <string name="settings_self_hosted_online_version">Conectado · hydra-server %1$s</string>
     <string name="settings_self_hosted_outdated">Este servidor es demasiado antiguo para los guardados en la nube: actualízalo a hydra-server 5.0.2 o posterior</string>
     <string name="settings_self_hosted_unreachable">No se puede conectar con el servidor</string>
-    <string name="settings_self_hosted_text">Guarda tus partidas en la nube en tu propio hydra-server en lugar de Hydra Cloud, como en la app de escritorio. Usa tu cuenta de Hydra; todo lo demás sigue en Hydra.</string>
-    <string name="settings_self_hosted_invalid">Escribe una dirección que empiece por http:// o https://</string>
+    <string name="settings_self_hosted_text">Guarda tus partidas en la nube en tu propio hydra-server en lugar de Hydra Cloud, como en el launcher de escritorio autoalojado. Usa tu cuenta de Hydra; todo lo demás sigue en Hydra.</string>
+    <string name="settings_self_hosted_invalid">Escribe una dirección que empiece por https://</string>
     <string name="settings_self_hosted_save">Guardar</string>
     <string name="settings_self_hosted_remove">Quitar</string>
     <string name="settings_cloud_self_hosted">Guardados en tu servidor propio</string>

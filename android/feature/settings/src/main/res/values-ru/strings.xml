@@ -92,8 +92,8 @@
     <string name="settings_self_hosted_online_version">Подключено · hydra-server %1$s</string>
     <string name="settings_self_hosted_outdated">Этот сервер слишком старый для облачных сохранений: обновите его до hydra-server 5.0.2 или новее</string>
     <string name="settings_self_hosted_unreachable">Не удаётся подключиться к серверу</string>
-    <string name="settings_self_hosted_text">Храните облачные сохранения на своём hydra-server вместо Hydra Cloud, как в приложении для ПК. Используется ваш аккаунт Hydra; всё остальное остаётся в Hydra.</string>
-    <string name="settings_self_hosted_invalid">Введите адрес, начинающийся с http:// или https://</string>
+    <string name="settings_self_hosted_text">Храните облачные сохранения на своём hydra-server вместо Hydra Cloud, как в лаунчере для ПК со своим сервером. Используется ваш аккаунт Hydra; всё остальное остаётся в Hydra.</string>
+    <string name="settings_self_hosted_invalid">Введите адрес, начинающийся с https://</string>
     <string name="settings_self_hosted_save">Сохранить</string>
     <string name="settings_self_hosted_remove">Удалить</string>
     <string name="settings_cloud_self_hosted">Сохранения на вашем сервере</string>

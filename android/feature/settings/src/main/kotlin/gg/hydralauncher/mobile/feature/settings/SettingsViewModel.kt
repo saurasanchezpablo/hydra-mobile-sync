@@ -124,7 +124,7 @@ class SettingsViewModel @Inject constructor(
     val selfHostedSaving: StateFlow<Boolean> = selfHostedSavingState.asStateFlow()
 
     private val selfHostedResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
-    /** True once an address is saved (or removed), false when it isn't an http(s) address. */
+    /** True once an address is saved (or removed), false when it isn't an https address. */
     val selfHostedSaved: SharedFlow<Boolean> = selfHostedResults.asSharedFlow()
 
     fun checkSelfHosted() {

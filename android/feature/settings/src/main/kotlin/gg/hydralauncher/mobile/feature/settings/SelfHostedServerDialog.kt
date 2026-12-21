@@ -38,7 +38,7 @@ internal fun selfHostedLine(status: SelfHostedServerStatus): String = when (stat
     SelfHostedServerStatus.State.Unreachable -> stringResource(R.string.settings_self_hosted_unreachable)
 }
 
-/** Sets up, changes or removes the self-hosted server. [onSave] reports false for an address that isn't http(s). */
+/** Sets up, changes or removes the self-hosted server. [onSave] reports false for an address that isn't https. */
 @Composable
 internal fun SelfHostedServerDialog(
     status: SelfHostedServerStatus,

@@ -92,8 +92,8 @@
     <string name="settings_self_hosted_online_version">Conectado · hydra-server %1$s</string>
     <string name="settings_self_hosted_outdated">Este servidor é antigo demais para os saves na nuvem: atualize para o hydra-server 5.0.2 ou posterior</string>
     <string name="settings_self_hosted_unreachable">Não foi possível conectar ao servidor</string>
-    <string name="settings_self_hosted_text">Guarde seus saves na nuvem no seu próprio hydra-server em vez do Hydra Cloud, como no app para desktop. Ele usa sua conta Hydra; todo o resto continua no Hydra.</string>
-    <string name="settings_self_hosted_invalid">Digite um endereço que comece com http:// ou https://</string>
+    <string name="settings_self_hosted_text">Guarde seus saves na nuvem no seu próprio hydra-server em vez do Hydra Cloud, como no launcher de desktop auto-hospedado. Ele usa sua conta Hydra; todo o resto continua no Hydra.</string>
+    <string name="settings_self_hosted_invalid">Digite um endereço que comece com https://</string>
     <string name="settings_self_hosted_save">Salvar</string>
     <string name="settings_self_hosted_remove">Remover</string>
     <string name="settings_cloud_self_hosted">Saves no seu servidor próprio</string>

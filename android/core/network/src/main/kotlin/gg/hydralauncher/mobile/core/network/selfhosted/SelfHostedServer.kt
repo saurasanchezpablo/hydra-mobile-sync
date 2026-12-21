@@ -46,10 +46,11 @@ class SelfHostedServer(
 
     private val probeLock = Any()
 
-    /** Saves [raw] (blank removes the server); false when it isn't an http(s) address. Doesn't probe. */
+    /** Saves [raw] (blank removes the server); false when it isn't an https address. Doesn't probe. */
     fun setUrl(raw: String): Boolean {
         val url = normalize(raw)
-        if (url == null && raw.isNotBlank()) return false
+        // https only: the app allows no cleartext traffic, and the server gets the official access token
+        if (raw.isNotBlank() && url?.isHttps != true) return false
         saveUrl(url?.toString())
         state.value = State(url)
         return true
