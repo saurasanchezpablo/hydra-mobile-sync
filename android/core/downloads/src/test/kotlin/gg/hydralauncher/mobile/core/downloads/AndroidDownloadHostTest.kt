@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.downloads
 
 import android.content.ContextWrapper
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
+import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.DownloadWay
 import gg.hydralauncher.mobile.core.model.Downloader
 import gg.hydralauncher.mobile.core.model.GameDownload
@@ -70,7 +71,8 @@ class AndroidDownloadHostTest {
         val queue = DownloadQueue(File(base, "games"), File(base, "state"), true, torrents, links, Unpacker { error("Nothing to unpack") }, NoHost, Network, scope)
         suspend fun serving() = withContext(main.coroutineContext) { host.serving }
         withTimeout(10_000) {
-            queue.start("steam:1", "Game", null, "option", null, DownloadWay(Downloader.Torrent, listOf("magnet:?xt=urn:btih:aa")))
+            val option = DownloadOption("1", "option", null, null, null, null, ways = emptyList())
+            queue.start("steam:1", "Game", null, option, DownloadWay(Downloader.Torrent, listOf("magnet:?xt=urn:btih:aa")))
             val first = main.launch { host.serve(queue, {}, {}) }
             torrents.started.receive()
             // the network rule changed: Android stops the job and starts another before the first has closed its connections

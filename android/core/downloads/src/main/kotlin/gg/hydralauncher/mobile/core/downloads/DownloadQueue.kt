@@ -12,6 +12,7 @@ import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.downloads.DownloadRecord.Step
 import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.DownloadWay
 import gg.hydralauncher.mobile.core.model.Downloader
 import gg.hydralauncher.mobile.core.model.GameDownload
@@ -174,33 +175,36 @@ internal class DownloadQueue(
         gameId: String,
         gameTitle: String,
         coverUrl: String?,
-        optionTitle: String,
-        sizeBytes: Long?,
+        option: DownloadOption,
         way: DownloadWay,
     ): StartDownloadResult = withContext(Dispatchers.IO) {
         // one at a time: two quick taps would both find the download missing and the folder free
         starting.withLock {
-            val same = saved.filterNotNull().first().downloads.firstOrNull { linkId(it.link) == linkId(way.links.first()) }
-            if (same != null) {
-                val isAnotherWay = same.failure != null && same.step == Step.Download && same.downloader != way.downloader
-                if (!isAnotherWay) return@withLock StartDownloadResult.AlreadyAdded
-                delete(same.id)
+            val linkIds = way.links.map(::linkId)
+            val same = saved.filterNotNull().first().downloads.filter {
+                (it.optionId != null && it.optionId == option.id) || linkId(it.link) == linkIds.first()
             }
-            val queue = saved.filterNotNull().first()
+            val replaceable = same.filter {
+                val isAnotherWay = it.downloader != way.downloader || it.links.map(::linkId) != linkIds
+                it.failure != null && it.step == Step.Download && isAnotherWay
+            }
+            if (same.size > replaceable.size) return@withLock StartDownloadResult.AlreadyAdded
             root.mkdirs()
             // the exact size, with room to unpack, is checked once it's known what's in it
-            val missing = missingSpace(sizeBytes ?: 0, root.usableSpace)
+            val missing = missingSpace(option.sizeBytes ?: 0, root.usableSpace + replaceable.sumOf { it.doneBytes })
             if (root.isDirectory && missing > 0) return@withLock StartDownloadResult.NoSpace(missing)
+            replaceable.forEach { delete(it.id) }
             val record = DownloadRecord(
                 id = UUID.randomUUID().toString(),
                 gameId = gameId,
                 gameTitle = gameTitle,
                 coverUrl = coverUrl,
-                optionTitle = optionTitle,
+                optionTitle = option.title,
+                optionId = option.id.ifEmpty { null },
                 link = way.links.first(),
                 otherLinks = way.links.drop(1),
                 downloader = way.downloader,
-                folder = freeFolder(gameTitle, queue),
+                folder = freeFolder(gameTitle, saved.filterNotNull().first()),
                 queuedAt = System.currentTimeMillis(),
             )
             change { it.copy(downloads = it.downloads + record) }

@@ -19,6 +19,8 @@ internal data class DownloadRecord(
     val gameTitle: String,
     val coverUrl: String? = null,
     val optionTitle: String,
+    /** Null in what earlier versions saved. */
+    val optionId: String? = null,
     // torrents came first
     @SerialName("magnet") val link: String,
     /** The links after [link], when the download comes in parts. */

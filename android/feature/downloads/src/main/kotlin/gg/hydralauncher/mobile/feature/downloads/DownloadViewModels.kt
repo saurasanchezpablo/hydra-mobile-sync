@@ -212,7 +212,7 @@ class DownloadOptionsViewModel @Inject constructor(
 
     fun start(option: DownloadOption, way: DownloadWay) {
         viewModelScope.launch {
-            startedChannel.send(downloads.start(route.gameId, route.title, route.coverUrl, option.title, option.sizeBytes, way))
+            startedChannel.send(downloads.start(route.gameId, route.title, route.coverUrl, option, way))
         }
     }
 }

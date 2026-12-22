@@ -526,15 +526,14 @@ interface DownloadsRepository {
     suspend fun setMobileDataAllowed(allowed: Boolean)
 
     /**
-     * Queues a download for a game. [sizeBytes] is what its source says, if anything. One that failed
-     * and is started another way takes the failed one's place.
+     * Queues [option] for a game, to be downloaded the given [way]. If it failed before, another way
+     * takes the failed one's place.
      */
     suspend fun start(
         gameId: String,
         gameTitle: String,
         coverUrl: String?,
-        optionTitle: String,
-        sizeBytes: Long?,
+        option: DownloadOption,
         way: DownloadWay,
     ): StartDownloadResult
 

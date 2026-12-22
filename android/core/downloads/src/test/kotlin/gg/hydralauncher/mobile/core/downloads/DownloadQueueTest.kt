@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.downloads
 
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.DownloadWay
 import gg.hydralauncher.mobile.core.model.Downloader
 import gg.hydralauncher.mobile.core.model.GameDownload
@@ -129,10 +130,12 @@ class DownloadQueueTest {
         gameId = "steam:$name",
         gameTitle = name,
         coverUrl = null,
-        optionTitle = "$name option",
-        sizeBytes = size,
+        option = option("$name option", size),
         way = torrent(name),
     )
+
+    private fun option(title: String, size: Long? = null, id: String = "id of $title") =
+        DownloadOption(id, title, sourceName = null, sizeLabel = null, sizeBytes = size, uploadedAt = null, ways = emptyList())
 
     private fun torrent(name: String) = DownloadWay(Downloader.Torrent, listOf(magnet(name)))
 
@@ -372,8 +375,8 @@ class DownloadQueueTest {
         queue.add("a")
         assertEquals(StartDownloadResult.AlreadyAdded, queue.add("A"))
         File(root, "b").mkdirs()
-        queue.start("steam:b", "B", null, "b", null, torrent("b"))
-        queue.start("steam:c", "..", null, "c", null, torrent("c"))
+        queue.start("steam:b", "B", null, option("b"), torrent("b"))
+        queue.start("steam:c", "..", null, option("c"), torrent("c"))
         val folders = queue.downloads.first { it.size == 3 }.associate { it.gameId to it.folder }
         assertEquals("Download/Hydra/Game", folders["steam:c"])
         assertTrue(folders.getValue("steam:b").startsWith("Download/Hydra/B"))
@@ -387,8 +390,13 @@ class DownloadQueueTest {
         assertEquals(1, queue.downloads.first { it.isNotEmpty() }.size)
     }
 
-    private suspend fun DownloadQueue.addLink(name: String, downloader: Downloader = Downloader.TorBox, link: String = "https://hoster.example/$name") =
-        start("steam:$name", name, null, "$name option", null, DownloadWay(downloader, listOf(link)))
+    private suspend fun DownloadQueue.addLink(
+        name: String,
+        downloader: Downloader = Downloader.TorBox,
+        link: String = "https://hoster.example/$name",
+        size: Long? = null,
+        id: String = "id of $name option",
+    ) = start("steam:$name", name, null, option("$name option", size, id), DownloadWay(downloader, listOf(link)))
 
     @Test
     fun linksAreDownloadedAndUnpackedLikeTorrents() = test {
@@ -429,6 +437,47 @@ class DownloadQueueTest {
         assertEquals(Downloader.Torrent, replaced.single { it.gameTitle == "b" }.downloader)
         // while it's going, it's the same download either way
         assertEquals(StartDownloadResult.AlreadyAdded, queue.addLink("b", Downloader.RealDebrid, magnet("b")))
+    }
+
+    @Test
+    fun aFailedOptionStartedFromAnotherHosterTakesItsPlace() = test {
+        sources[Downloader.Gofile] = LinkSource { throw DownloadProblem(DownloadFailure.LinkDead) }
+        val queue = queue()
+        queue.addLink("a", Downloader.Gofile, "https://gofile.example/1")
+        queue.launchRun().join()
+        queue.await("a", Status.Failed)
+        val part = File(root, "a/game.part1.rar").apply { writeText("half") }
+
+        // without the room for it, what's there stays
+        val noSpace = queue.addLink("a", Downloader.PixelDrain, "https://pixeldrain.example/2", size = Long.MAX_VALUE / 2)
+        assertTrue("$noSpace", noSpace is StartDownloadResult.NoSpace)
+        assertEquals(Status.Failed, queue.downloads.value.single().status)
+        assertTrue(part.exists())
+
+        assertEquals(StartDownloadResult.Started, queue.addLink("a", Downloader.PixelDrain, "https://pixeldrain.example/2"))
+        val replaced = queue.downloads.first { all -> all.none { it.status == Status.Failed } }.single()
+        assertEquals(Downloader.PixelDrain to "Download/Hydra/a", replaced.downloader to replaced.folder)
+        assertFalse(part.exists())
+        // it's waiting its turn now, so it isn't replaced again
+        assertEquals(StartDownloadResult.AlreadyAdded, queue.addLink("a", Downloader.Gofile, "https://gofile.example/1"))
+    }
+
+    @Test
+    fun onlyTheSameOptionIsReplacedAndItsRoomCounts() = test {
+        File(base, "state").mkdirs()
+        val failed = """"gameId":"steam:a","gameTitle":"a","optionTitle":"a option","downloader":"Gofile","failure":"LinkDead","queuedAt":1"""
+        File(base, "state/queue.json").writeText(
+            """{"downloads":[
+                {"id":"1","optionId":"one","magnet":"https://gofile.example/1","folder":"a","doneBytes":100000000000,$failed},
+                {"id":"2","optionId":"two","magnet":"https://gofile.example/2","folder":"a (2)",$failed}]}""",
+        )
+        val queue = queue()
+        // it only fits where the failed one was
+        val size = root.apply { mkdirs() }.usableSpace
+        assertEquals(StartDownloadResult.Started, queue.addLink("a", Downloader.PixelDrain, "https://pixeldrain.example/1", size, id = "one"))
+        val left = queue.downloads.first { all -> all.none { it.id == "1" } && all.any { it.downloader == Downloader.PixelDrain } }
+        assertEquals(setOf("Download/Hydra/a", "Download/Hydra/a (2)"), left.map { it.folder }.toSet())
+        assertEquals("2", left.single { it.status == Status.Failed }.id)
     }
 
     @Test
