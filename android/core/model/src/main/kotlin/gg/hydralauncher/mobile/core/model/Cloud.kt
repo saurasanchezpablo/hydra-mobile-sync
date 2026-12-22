@@ -84,3 +84,41 @@ data class SelfHostedServerStatus(val url: String? = null, val state: State = St
         Unreachable,
     }
 }
+
+/** A game set up in the built-in player, as far as its saves need it. */
+data class SaveSyncGame(
+    val id: String,
+    val title: String,
+    val exe: String,
+    val folder: String,
+    /** The Wine prefix it runs in. */
+    val prefix: String,
+)
+
+enum class SaveSyncStep {
+    /** Brings the server's save over; never uploads. */
+    BeforeGame,
+    BothWays,
+    /** Ends a conflict with the phone's save. */
+    KeepPhone,
+    /** Ends a conflict with the server's save. */
+    KeepServer,
+}
+
+/** How the two sides stand after a sync. Whatever went wrong, the phone still has a whole save. */
+enum class SaveSyncResult {
+    /** Both have the same save, or neither has one. */
+    InSync,
+    /** The phone's save is newer and not uploaded yet. */
+    PhoneAhead,
+    /** Both changed since the last sync. Nothing was touched: someone has to choose. */
+    Conflict,
+    /** Some of the server's files have no place on this phone, or didn't arrive. */
+    Incomplete,
+    Offline,
+    /** No server, nobody signed in, or the server doesn't keep this game's saves. */
+    Unavailable,
+    /** The game was never started, so it has no Windows folders to put saves in yet. */
+    NeverStarted,
+    Failed,
+}

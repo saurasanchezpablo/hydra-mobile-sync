@@ -15,7 +15,7 @@ Both apps talk to Hydra's API and open Hydra's hosted sign-in page. There are tw
 
 ## Android
 
-You need JDK 17 or later (Android Studio's bundled one works) and the Android SDK with platform 37. Run everything from `android/`:
+You need JDK 17 or later (Android Studio's bundled one works), the Android SDK with platform 37 and NDK 28.2.13676358, and [Rust](https://rustup.rs) for the save engine. Rustup fetches the right version of Rust by itself. Run everything from `android/`:
 
 ```sh
 cd android
@@ -29,6 +29,14 @@ cd android
 A staging build is a separate app: its ID is `gg.hydralauncher.mobile.staging` and it's called "Hydra Staging", so it installs next to the normal one.
 
 Push and Crashlytics need `android/app/google-services.json` (gitignored) from the Firebase project that matches the environment. A file from the wrong project fails the build with "No matching client found". Without the file the app builds, but has no push.
+
+### The save engine
+
+`android/core/saves/rust` keeps the saves of games played on the phone in step with the PC. What it does is the desktop launcher's own code, so both read and write the same snapshots: `fetch-desktop.sh` gets it from one commit of [GameOneDev/hydra](https://github.com/GameOneDev/hydra) and applies the few changes in `desktop.patch`. Gradle does all of this. The first build takes several minutes, later ones only when something in `rust/` changed. Unit tests don't need it.
+
+`./test.sh` in that folder tests it against a real [hydra-server](https://github.com/GameOneDev/hydra-server), also at one commit, which it builds and starts itself. It needs Node too.
+
+To take a newer desktop version, change the commit in `fetch-desktop.sh`, copy the versions of the dependencies from its `Cargo.lock`, and run `./test.sh`.
 
 ## iOS
 
@@ -66,6 +74,7 @@ Both apps test their decoding and mapping against the same JSON files: `android/
 | Workflow | Runs on | Does |
 | --- | --- | --- |
 | `release-apk.yml` | pushes that touch `android/`, `VERSION` or the workflow, on demand | unit tests and a signed Android APK; on main, also the Play release |
+| `save-engine.yml` | pushes that touch `android/core/saves/rust/` or the workflow, on demand | the save engine's tests, against a real hydra-server |
 | `release-play.yml` | on demand, main only | sends the build on internal testing to production on Google Play, with release notes |
 | `release-testflight.yml` | pushes to main that touch `ios/`, `VERSION` or the workflow, on demand | HydraKit tests and a TestFlight build |
 | `analytics-control.yml` | on demand, main only | changes the share of devices that send usage data |

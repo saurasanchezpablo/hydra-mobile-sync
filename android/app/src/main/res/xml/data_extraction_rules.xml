@@ -3,8 +3,9 @@
     The session is sealed with a Keystore key that never leaves the device, so a restored
     copy can't be opened; the web view's cookies and storage may hold sign-in state. Offline
     copies of the account (profile, library, friends) stay on this device too, and so do the
-    download queue, whose files don't move along, the download sources, and everything about
-    the Windows games set up on it, which is far too big for a backup.
+    download queue, whose files don't move along, the download sources, everything about the
+    Windows games set up on it, which is far too big for a backup, and what the save sync
+    remembers about those games.
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -16,6 +17,7 @@
         <exclude domain="sharedpref" path="hydra_play.xml" />
         <exclude domain="file" path="downloads/" />
         <exclude domain="file" path="download-sources.json" />
+        <exclude domain="file" path="saves/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="hydra_auth.xml" />
@@ -26,5 +28,6 @@
         <exclude domain="sharedpref" path="hydra_play.xml" />
         <exclude domain="file" path="downloads/" />
         <exclude domain="file" path="download-sources.json" />
+        <exclude domain="file" path="saves/" />
     </device-transfer>
 </data-extraction-rules>

@@ -17,6 +17,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // the Android half of the Rust library that checks TLS certificates (see core/saves)
+        exclusiveContent {
+            forRepository { maven("https://raw.githubusercontent.com/rustls/rustls-platform-verifier/maven-archive/android-release-support/maven/") }
+            filter { includeGroup("org.rustls") }
+        }
     }
 }
 
@@ -29,6 +34,7 @@ include(":core:model")
 include(":core:network")
 include(":core:data")
 include(":core:downloads")
+include(":core:saves")
 include(":core:designsystem")
 include(":core:ui")
 include(":amphora:ui")

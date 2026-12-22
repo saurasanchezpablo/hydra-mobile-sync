@@ -1,0 +1,474 @@
+//! The phone against a real hydra-server and the desktop launcher's own code. `test.sh` starts the
+//! server; the tests share it and the process-wide server address, so they run one at a time.
+
+mod support;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::Path;
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+use hydra_saves::{NO_PREFIX, OFFLINE, OUTSIDE, Step};
+use support::*;
+
+const RULES: [&str; 3] = [
+    "<winAppData>/My Game",
+    "<winDocuments>/My Games/*.sav",
+    "<base>/Saves",
+];
+
+fn save_everywhere(machine: &Machine, progress: &str) {
+    let home = machine.home();
+    write(&home.join("AppData/Roaming/My Game/profile.dat"), progress);
+    write(&home.join("Documents/My Games/slot 1.sav"), progress);
+    write(&machine.folder.join("Saves/deep/world.dat"), progress);
+}
+
+fn everywhere(progress: &str) -> BTreeMap<String, String> {
+    [
+        "game/Saves/deep/world.dat",
+        "users/steamuser/AppData/Roaming/My Game/profile.dat",
+        "users/steamuser/Documents/My Games/slot 1.sav",
+    ]
+    .map(|file| (file.to_string(), progress.to_string()))
+    .into()
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn progress_goes_from_the_pc_to_the_phone_and_back_each_time() {
+    Connection::start();
+    let (account, game) = (Account::new("round-trip"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+
+    for round in 1..=3 {
+        pc.play(|machine| save_everywhere(machine, &format!("PC {round}")));
+        let from_pc = pc.snapshot();
+        assert_eq!(phone.sync(Step::BeforeGame), done("restore", "synced"));
+        assert_eq!(phone.machine.files(), everywhere(&format!("PC {round}")));
+
+        // the phone finds the same files, under the same names and with the same hashes
+        assert_eq!(phone.sync(Step::Sync), done("none", "synced"));
+        assert_eq!(pc.snapshot(), from_pc);
+
+        save_everywhere(&phone.machine, &format!("phone {round}"));
+        assert_eq!(phone.sync(Step::Sync), done("upload", "synced"));
+        let from_phone = pc.snapshot();
+        let names = |snapshot: &hydra_cloud_save::model::RestoreManifest| -> Vec<_> {
+            let mut names: Vec<_> = snapshot
+                .files
+                .iter()
+                .map(|f| {
+                    (
+                        f.raw_path.clone(),
+                        f.relative_path.clone(),
+                        f.variant_id.clone(),
+                    )
+                })
+                .collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(&from_phone), names(&from_pc));
+
+        pc.start();
+        assert_eq!(pc.machine.files(), everywhere(&format!("phone {round}")));
+    }
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_save_deleted_in_the_game_is_deleted_on_the_pc_but_a_lost_one_comes_back() {
+    Connection::start();
+    let (account, game) = (Account::new("delete"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    phone.sync(Step::BeforeGame);
+    let slot = phone.machine.home().join("Documents/My Games/slot 1.sav");
+
+    // before the game nothing can have been deleted on purpose
+    fs::remove_file(&slot).unwrap();
+    assert_eq!(phone.sync(Step::BeforeGame), done("restore", "synced"));
+    assert_eq!(phone.machine.files(), everywhere("PC"));
+
+    fs::remove_file(&slot).unwrap();
+    phone.sync(Step::Sync);
+    pc.start();
+    assert_eq!(pc.machine.files(), phone.machine.files());
+    assert_eq!(pc.machine.files().len(), 2);
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn in_a_conflict_nothing_changes_until_one_side_is_chosen() {
+    Connection::start();
+    for (choice, kept) in [(Step::KeepPhone, "phone"), (Step::KeepServer, "PC again")] {
+        let (account, game) = (Account::new("conflict"), Game::new(&RULES));
+        let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+        pc.play(|machine| save_everywhere(machine, "PC"));
+        phone.sync(Step::BeforeGame);
+
+        save_everywhere(&phone.machine, "phone");
+        pc.play(|machine| save_everywhere(machine, "PC again"));
+        let on_server = pc.snapshot();
+        for step in [Step::BeforeGame, Step::Sync] {
+            assert_eq!(phone.sync(step), done("conflict", "conflict"));
+            assert_eq!(phone.machine.files(), everywhere("phone"));
+            assert_eq!(pc.snapshot(), on_server);
+        }
+
+        assert_eq!(phone.sync(choice).state, Some("synced"));
+        assert_eq!(phone.machine.files(), everywhere(kept));
+        pc.start();
+        assert_eq!(pc.machine.files(), everywhere(kept));
+    }
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn two_different_saves_that_never_met_are_a_conflict() {
+    Connection::start();
+    let (account, game) = (Account::new("first"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    save_everywhere(&phone.machine, "phone");
+    assert_eq!(phone.sync(Step::BeforeGame), done("conflict", "conflict"));
+    assert_eq!(phone.machine.files(), everywhere("phone"));
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_lost_connection_leaves_the_saves_alone_and_the_next_sync_finishes() {
+    let connection = Connection::start();
+    let (account, game) = (Account::new("connection"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+
+    connection.lose();
+    save_everywhere(&phone.machine, "phone");
+    assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+    assert_eq!(phone.machine.files(), everywhere("phone"));
+    connection.restore();
+    assert_eq!(phone.sync(Step::KeepServer).state, Some("synced"));
+
+    // cut at different moments, on the way in and on the way out
+    let big = |name: &str| name.repeat(100_000);
+    let mut cuts = 0;
+    for bytes in [1_000, 3_000, 6_000, 12_000, 60_000, 250_000] {
+        pc.start();
+        let before = phone.machine.files();
+        let progress = big(&format!("PC {bytes} "));
+        pc.play(|machine| save_everywhere(machine, &progress));
+        connection.lose_after(bytes);
+        let reply = phone.sync(Step::BeforeGame);
+        if connection.is_lost() && reply.error.is_some() {
+            cuts += 1;
+            assert_eq!(reply, failed(OFFLINE), "after {bytes} bytes");
+            assert_eq!(phone.machine.files(), before, "after {bytes} bytes");
+        }
+        connection.restore();
+        assert_eq!(phone.sync(Step::BeforeGame).state, Some("synced"));
+        assert_eq!(phone.machine.files(), everywhere(&progress));
+
+        let progress = big(&format!("phone {bytes} "));
+        save_everywhere(&phone.machine, &progress);
+        connection.lose_after(bytes);
+        let reply = phone.sync(Step::Sync);
+        cuts += i32::from(reply == failed(OFFLINE));
+        assert_eq!(phone.machine.files(), everywhere(&progress));
+        connection.restore();
+        assert_eq!(phone.sync(Step::Sync).state, Some("synced"));
+        pc.start();
+        assert_eq!(pc.machine.files(), everywhere(&progress));
+    }
+    assert!(cuts >= 8, "only {cuts} of 12 syncs were cut");
+}
+
+const SLOTS: usize = 150;
+
+fn slots(progress: &str) -> BTreeMap<String, String> {
+    (0..SLOTS)
+        .map(|slot| {
+            (
+                format!("users/steamuser/AppData/Roaming/My Game/{slot}.sav"),
+                format!("{progress} {slot}"),
+            )
+        })
+        .collect()
+}
+
+fn save_slots(machine: &Machine, progress: &str) {
+    for (file, content) in slots(progress) {
+        write(
+            &machine.users.join(file.strip_prefix("users/").unwrap()),
+            content,
+        );
+    }
+}
+
+/// Only does something when the test below starts it, to kill it.
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_phone_that_is_killed() {
+    let Ok(request) = std::env::var("HYDRA_KILLED_PHONE") else {
+        return;
+    };
+    let root = std::env::var("HYDRA_KILLED_ROOT").unwrap();
+    let root = Path::new(&root);
+    let saves =
+        hydra_saves::Saves::open(&root.join("phone-data"), &root.join("phone-cache")).unwrap();
+    saves.sync(&serde_json::from_str(&request).unwrap());
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_restore_killed_halfway_loses_nothing_and_the_next_sync_finishes() {
+    Connection::start();
+    let (account, game) = (Account::new("killed"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_slots(machine, "old"));
+    phone.sync(Step::BeforeGame);
+    pc.play(|machine| save_slots(machine, "new"));
+    let (old, new) = (slots("old"), slots("new"));
+    assert_eq!(phone.machine.files(), old);
+
+    let request = serde_json::json!({
+        "step": "beforeGame", "server": phone.request.server, "accessToken": phone.request.access_token,
+        "shop": "steam", "objectId": phone.request.object_id, "title": "My Game",
+        "executable": phone.request.executable, "folder": phone.request.folder, "prefix": phone.request.prefix,
+    });
+    // only one process may have the database open
+    let Phone { machine, saves, .. } = phone;
+    drop(saves);
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args(["--ignored", "--exact", "a_phone_that_is_killed"])
+        .env("HYDRA_KILLED_PHONE", request.to_string())
+        .env("HYDRA_KILLED_ROOT", &account.root)
+        .spawn()
+        .unwrap();
+    let folder = machine.home().join("AppData/Roaming/My Game");
+    let started = Instant::now();
+    let set_aside = || {
+        fs::read_dir(&folder)
+            .unwrap()
+            .flatten()
+            .filter(|f| f.file_name().to_string_lossy().ends_with("-backup"))
+            .count()
+    };
+    while set_aside() < SLOTS / 3 {
+        assert!(
+            child.try_wait().unwrap().is_none(),
+            "it finished before it was killed"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "it never got to the files"
+        );
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+
+    let left = machine.files();
+    assert_ne!(left, new);
+    for (file, content) in &old {
+        assert!(
+            left.values().any(|kept| kept == content),
+            "the old {file} is gone"
+        );
+        assert!(
+            left.get(file)
+                .is_none_or(|now| now == content || *now == new[file])
+        );
+    }
+
+    let phone = Phone::at(machine, &account.root, &account.token, &game);
+    assert_eq!(phone.sync(Step::BeforeGame), done("restore", "synced"));
+    let after = phone.machine.files();
+    assert!(new.iter().all(|(file, content)| after[file] == *content));
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_save_moved_aside_when_the_app_was_killed_is_not_taken_for_deleted() {
+    Connection::start();
+    let (account, game) = (Account::new("aside"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    phone.sync(Step::BeforeGame);
+
+    // killed between moving the old file aside and the new one into its place
+    let slot = phone.machine.home().join("Documents/My Games/slot 1.sav");
+    let name = slot.canonicalize().unwrap();
+    let id = <sha2::Sha256 as sha2::Digest>::digest(name.to_str().unwrap());
+    fs::rename(
+        &slot,
+        slot.with_file_name(format!(".hydra-restore-{id:x}-backup")),
+    )
+    .unwrap();
+
+    assert_eq!(phone.sync(Step::Sync), done("none", "synced"));
+    assert_eq!(phone.machine.files(), everywhere("PC"));
+    assert_eq!(pc.snapshot().files.len(), 3);
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_path_from_the_server_cant_leave_the_game() {
+    let connection = Connection::start();
+    for (sent, received) in [
+        ("deep/world.dat", "../../evil.dat"),
+        ("deep/world.dat", "../../../e.dat"),
+        ("deep/world.dat", "/tmp/evil1.dat"),
+        ("deep/world.dat", "C:/a/evil1.dat"),
+        ("deep/world.dat", "..\\evil33.dat"),
+        ("<base>/Saves", "<base>/../.."),
+        ("<base>/Saves", "/tmp/evilsav"),
+        ("<base>/Saves", "<home>/evils"),
+    ] {
+        let (account, game) = (Account::new("outside"), Game::new(&RULES));
+        let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+        pc.play(|machine| save_everywhere(machine, "PC"));
+        let before = every_file(&account.root.join("phone"));
+
+        // A server that means harm sends a hash that matches.
+        let (hash, changed) = pc.hashes(sent, received);
+        assert_ne!(hash, changed);
+        connection.say_instead(&[(sent, received), (&hash, &changed)]);
+        for step in [Step::BeforeGame, Step::Sync, Step::KeepServer] {
+            let reply = phone.sync(step);
+            assert!(
+                connection.was_changed(),
+                "{received} never reached the phone"
+            );
+            assert_ne!(reply.state, Some("synced"), "{received}");
+        }
+        connection.restore();
+        let mut after = every_file(&account.root.join("phone"));
+        // the engine marks the prefix as its own
+        after.retain(|file| !file.ends_with(".hydra-cloud-save-environment-id"));
+        // what else was in the snapshot may arrive, in its own place
+        after.retain(|file| !file.ends_with("profile.dat") && !file.ends_with("slot 1.sav"));
+        assert_eq!(after, before, "{received}");
+        assert!(!Path::new("/tmp/evil1.dat").exists() && !Path::new("/tmp/evilsav").exists());
+    }
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_save_folder_added_on_the_pc_stays_the_pcs_own() {
+    Connection::start();
+    let (account, game) = (Account::new("added"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    let added = pc.machine.home().join("Documents/Extra Saves");
+    write(&added.join("extra.sav"), "PC extra");
+    pc.start();
+    pc.add_save_folder(&added);
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    let extra = || {
+        let files = pc.snapshot().files;
+        files
+            .into_iter()
+            .find(|file| file.relative_path == "extra.sav")
+    };
+    let uploaded = extra().expect("the folder is in the snapshot");
+
+    // Someone has to say where it is on each machine, and the phone can't ask.
+    assert_eq!(phone.sync(Step::BeforeGame), done("restore", "partial"));
+    assert_eq!(phone.machine.files(), everywhere("PC"));
+    assert!(!phone.machine.home().join("Documents/Extra Saves").exists());
+
+    save_everywhere(&phone.machine, "phone");
+    assert_eq!(phone.sync(Step::Sync), done("upload", "partial"));
+    assert_eq!(extra(), Some(uploaded));
+    pc.start();
+    let mut on_pc = pc.machine.files();
+    let kept = on_pc.remove("users/steamuser/Documents/Extra Saves/extra.sav");
+    assert_eq!(kept.as_deref(), Some("PC extra"));
+    assert_eq!(on_pc, everywhere("phone"));
+}
+
+/// Every path under `folder`, links not followed.
+fn every_file(folder: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(next) = folders.pop() {
+        for entry in fs::read_dir(next).unwrap().flatten() {
+            if entry.file_type().unwrap().is_dir() {
+                folders.push(entry.path());
+            } else {
+                found.push(entry.path().to_string_lossy().into_owned());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_link_that_leaves_the_game_stops_the_sync() {
+    Connection::start();
+    let (account, game) = (Account::new("link"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+
+    // a whole folder, on the way in
+    let elsewhere = account.root.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let documents = phone.machine.home().join("Documents");
+    fs::remove_dir(&documents).unwrap();
+    symlink(&elsewhere, &documents).unwrap();
+    for step in [Step::BeforeGame, Step::Sync] {
+        assert_eq!(phone.sync(step), failed(OUTSIDE));
+    }
+    assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0);
+    fs::remove_file(&documents).unwrap();
+    fs::create_dir(&documents).unwrap();
+    assert_eq!(phone.sync(Step::BeforeGame), done("restore", "synced"));
+
+    // one of the app's own files, on the way out
+    let on_server = pc.snapshot();
+    write(&elsewhere.join("session"), "secret");
+    symlink(
+        elsewhere.join("session"),
+        phone.machine.folder.join("Saves/stolen.dat"),
+    )
+    .unwrap();
+    phone.sync(Step::Sync);
+    assert_eq!(pc.snapshot(), on_server);
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_game_that_was_never_started_has_nowhere_to_put_saves() {
+    Connection::start();
+    let (account, game) = (Account::new("unstarted"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    fs::remove_dir_all(&phone.machine.prefix).unwrap();
+    assert_eq!(phone.sync(Step::BeforeGame), failed(NO_PREFIX));
+    assert!(!phone.machine.prefix.exists());
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn the_access_token_never_reaches_the_disk() {
+    Connection::start();
+    let (account, game) = (Account::new("token"), Game::new(&RULES));
+    let phone = Phone::new(&account, &game);
+    save_everywhere(&phone.machine, "phone");
+    assert_eq!(phone.sync(Step::Sync), done("upload", "synced"));
+    let token = account.token.as_bytes();
+    let files = every_file(&account.root);
+    assert!(files.iter().any(|file| file.contains("phone-data/db")));
+    for file in files {
+        // links to folders are listed too
+        let content = fs::read(&file).unwrap_or_default();
+        assert!(
+            !content.windows(token.len()).any(|part| part == token),
+            "{file}"
+        );
+    }
+}
