@@ -38,6 +38,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.DrawDialogUnderDispla
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.ui.clearWebData
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -111,6 +112,7 @@ internal fun AccountUpdateSheet(
                     view.clearCache(true)
                     view.clearHistory()
                     view.destroy()
+                    clearWebData()
                 },
             )
         }

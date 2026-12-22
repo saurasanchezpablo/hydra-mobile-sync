@@ -17,7 +17,7 @@
     <string name="play_problem_dotnet">The game needs .NET Framework, which isn\'t available here.</string>
     <string name="play_problem_graphics">The graphics driver couldn\'t start.</string>
     <string name="play_share_log">Share log</string>
-    <string name="play_access_message">Hydra needs access to all files to read the game\'s folder and let the game save in it.</string>
+    <string name="play_access_message">Hydra needs access to all files to run games. A game played inside Hydra can also read and change your files and Hydra\'s own data, so only play games you trust.</string>
     <string name="play_access_button">Allow access</string>
     <string name="play_files">Game files</string>
     <string name="play_files_message">Choose the folder with the Windows version of this game.</string>

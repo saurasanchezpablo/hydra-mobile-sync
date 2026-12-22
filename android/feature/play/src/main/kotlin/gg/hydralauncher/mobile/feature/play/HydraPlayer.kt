@@ -17,6 +17,7 @@ import app.amphora.sdk.session.LaunchResult
 import app.amphora.sdk.session.LaunchTarget
 import app.amphora.sdk.session.SessionState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import gg.hydralauncher.mobile.core.ui.clearWebData
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -72,6 +73,8 @@ internal class HydraPlayer @Inject constructor(
             return PlayResult.NeedsSetup
         }
         val game = engineGame(sdk, gameId, setup, title) ?: return PlayResult.Failed
+        // The game can read Hydra's own files, and older versions kept the sign-in cookies there.
+        clearWebData()
         val result = sdk.sessions.launch(
             target = LaunchTarget.Play(game),
             hostActivity = activity,

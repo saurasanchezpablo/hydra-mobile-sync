@@ -5,10 +5,8 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -52,6 +50,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import gg.hydralauncher.mobile.core.designsystem.component.HydraTopBarButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
+import gg.hydralauncher.mobile.core.ui.clearWebData
 
 /**
  * Hydra's hosted sign-in page (which also handles sign-up) in a web view, like the
@@ -132,10 +131,7 @@ internal fun SignInSheet(
             modifier = Modifier.fillMaxWidth().weight(1f),
             factory = { context ->
                 // Start from a clean slate, so switching accounts can't pick up the last one's page state.
-                runCatching {
-                    CookieManager.getInstance().removeAllCookies(null)
-                    WebStorage.getInstance().deleteAllData()
-                }
+                clearWebData()
                 WebView(context).apply {
                     // AndroidView's default WRAP_CONTENT makes Chromium lay the page out 0px tall
                     // (100vh and html{height:100%} resolve to 0), which collapses the auth page.
@@ -180,6 +176,7 @@ internal fun SignInSheet(
                 view.clearCache(true)
                 view.clearHistory()
                 view.destroy()
+                clearWebData()
             },
         )
     }

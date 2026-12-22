@@ -18,3 +18,5 @@ The Windows runtime isn't in this repository or in the app. The phone downloads 
 ## Limits
 
 Android 12, 64-bit ARM and Adreno 7xx or 8xx graphics. The app itself still starts on Android 8: `feature/play` never touches this code below Android 12.
+
+A game runs as the same Android user as Hydra. It can read and change the phone's storage (`D:`) and Hydra's private files (`Z:` is `/`), and use the network. Taking `Z:` away wouldn't stop that, because a Windows program under Wine can still call Linux directly. The play sheet says so before it asks for access to all files.

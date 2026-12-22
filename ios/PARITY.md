@@ -2235,7 +2235,7 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
   ↳ iOS: the session only hands back the `hydralauncher` callback; every other link stays in its browser, which can't pass a URL on to Safari.
 - [x] ⚠︎ Done handler: closes sheet, `refreshAccount()` (refetch settings/email), then snackbar "Account data updated successfully" (`settings_account_updated`) for Email/Password; NOT for Delete (no snackbar) — `SettingsViewModel.kt:94-101`
 - [x] Close without completing: just dismiss, no refresh — `SettingsViewModel.kt:90-92`
-- [x] On release the web view clears cache/history and is destroyed — `AccountUpdateSheet.kt:114-119`
+- [x] On release the web view clears cache/history, cookies and web storage, and is destroyed — `AccountUpdateSheet.kt:114-119`
 
 ### Privacy section (signed in)
 - [x] "Profile visibility": globe icon, trailing text = current label; opens radio dialog with Public / Friends only / Private (labels are hardcoded model strings) -> `setProfileVisibility`; select closes dialog — `SettingsSectionScreen.kt:177-182,226-235`, `User.kt:165-169`
@@ -2364,7 +2364,7 @@ Files: OnboardingScreen.kt (OS), OnboardingStage.kt (ST), LibraryWall.kt (LW), S
   ↳ iOS: the system sheet closes as it hands back, so the spinner and "Returning to Hydra…" show in the note row under Sign in, and stay until the app has left onboarding
 - [ ] 2dp BrandTeal progress bar under header, visible only while 1..99% loaded (fades) — `SignInSheet.kt:131-134,172-175`
   ↳ iOS: the system sheet shows its own loading
-- [x] ⚠︎ Web view starts from a clean slate: all cookies and web storage deleted each time it is created; JS + DOM storage on; clears cache/history when released (tokens may pass via `oauth_payload` URL) — `SignInSheet.kt:139-142,148-149,180-186`
+- [x] ⚠︎ Web view starts from a clean slate: all cookies and web storage deleted each time it is created, and again when it closes; JS + DOM storage on; clears cache/history when released (tokens may pass via `oauth_payload` URL) — `SignInSheet.kt:139-142,148-149,180-186`
   ↳ iOS: an ephemeral `ASWebAuthenticationSession` (`prefersEphemeralWebBrowserSession`)
 - [ ] ⚠︎ Back: web back if possible else close sheet — `SignInSheet.kt:84-87`
   ↳ iOS: no system back; the system sheet has its own controls
