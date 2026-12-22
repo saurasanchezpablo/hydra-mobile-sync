@@ -190,7 +190,7 @@ class DownloadSourcesRepositoryTest {
     fun anOutageDoesntMakeASourceUnreadable() = test {
         listed += A
         val repository = repository()
-        for (code in listOf(503, 429)) {
+        for (code in listOf(503, 429, 401, 408)) {
             hydraFails = code
             assertFalse(repository.refresh())
             assertEquals(DownloadSource.Status.Matching, repository.awaitUrls(A).single().status)

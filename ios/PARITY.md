@@ -2306,7 +2306,7 @@ Files: DownloadsScreen.kt, DownloadSourcesScreen.kt, DownloadOptionsScreen.kt, D
 Not on iOS, on purpose: this fork offers downloads on Android only. Nothing below is a gap to close.
 
 ### Download sources
-- [ ] Settings > Download sources: name, address and number of options of each source ("Hydra is matching it to games…" until it's ready, "Hydra couldn't read this source" when Hydra says so, not when Hydra is down), pull to refresh, add by address, remove after a confirmation. The app comes with none — `DownloadSourcesScreen.kt`
+- [ ] Settings > Download sources: name, address and number of options of each source ("Hydra is matching it to games…" until it's ready, "Hydra couldn't read this source" when Hydra says so, not when Hydra is down or the session has ended), pull to refresh, add by address, remove after a confirmation. The app comes with none — `DownloadSourcesScreen.kt`
 - [ ] Sources sync both ways with `profile/download-sources`: on the self-hosted server if one is set (never Hydra Cloud then, even if the server is down), else on Hydra Cloud with a subscription. With neither they stay on the device — `NetworkDownloadSourcesRepository.kt`, `SelfHostedServer.kt`
 - [ ] A source the account couldn't take yet stays on the device and is sent again on the next refresh; one removed on another device goes here too; signing out takes the account's sources away and keeps the device's own — `NetworkDownloadSourcesRepository.kt`
 

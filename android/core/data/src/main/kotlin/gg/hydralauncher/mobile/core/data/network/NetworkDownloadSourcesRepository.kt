@@ -209,7 +209,7 @@ internal class NetworkDownloadSourcesRepository(
         for (source in current().filter { it.id == null }) {
             val result = attemptResult { api.registerDownloadSource(DownloadSourceUrlDto(source.url)) }
             val code = (result.exceptionOrNull() as? HttpException)?.code()
-            val refused = code in 400..499 && code != HTTP_TOO_MANY_REQUESTS
+            val refused = code in 400..499 && code !in NotAboutTheSource
             if (result.isFailure && !refused) {
                 answered = false
                 continue
@@ -225,7 +225,9 @@ internal class NetworkDownloadSourcesRepository(
         const val HYDRA_CLOUD = "cloud"
         const val OPTIONS = 100
         const val HTTP_NOT_FOUND = 404
-        const val HTTP_TOO_MANY_REQUESTS = 429
+
+        /** Signed out, timed out, too many requests. */
+        val NotAboutTheSource = setOf(401, 408, 429)
         val Uuid = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
     }
 }
