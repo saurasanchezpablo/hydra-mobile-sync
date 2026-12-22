@@ -288,8 +288,8 @@ internal class DownloadQueue(
         if (unpacked.isDirectory) moveInto(unpacked, folder)
         repeat(UNPACK_ROUNDS) { round ->
             val names = record.archives.getOrNull(round)
-                ?: archiveSets(folder.listFiles().orEmpty().filter { it.isFile }.map { it.name }).flatten()
-                    .also { names -> change(record.id) { it.copy(archives = it.archives + listOf(names)) } }
+                ?: findArchives(folder, unpackedBefore = round > 0)
+                    .also { change(record.id) { saved -> saved.copy(archives = saved.archives + listOf(it)) } }
             val archives = archiveSets(names.filter { File(folder, it).isFile })
             archives.forEachIndexed { index, names ->
                 val volumes = names.map { File(folder, it) }
@@ -313,6 +313,16 @@ internal class DownloadQueue(
         deleteTree(unpackFolder(record.id))
         torrentState(record.id).delete()
         change(record.id) { it.copy(step = Step.Done) }
+    }
+
+    /**
+     * The archives at the top of [folder]. After unpacking, a program in any subfolder means that the
+     * whole game came out, and the rest stays packed. Not before: a download can have extras like
+     * `_Redist/setup.exe` next to the packed game.
+     */
+    private fun findArchives(folder: File, unpackedBefore: Boolean): List<String> {
+        if (unpackedBefore && folder.walkTopDown().any { it.isFile && it.extension.equals("exe", ignoreCase = true) }) return emptyList()
+        return archiveSets(folder.listFiles().orEmpty().filter { it.isFile }.map { it.name }).flatten()
     }
 
     private fun torrentState(id: String) = File(stateFolder, "$id.torrent")

@@ -245,7 +245,7 @@ class DownloadQueueTest {
         torrents.contents = mapOf("Game/game.part1.rar" to "1", "Game/game.part2.rar" to "2", "Game/readme.txt" to "hi", "Game/extras/art.zip" to "z")
         torrents.finish.value = setOf(magnet("a"))
         archives = mapOf(
-            "game.part1.rar" to listOf(entry("bin/game.exe"), entry("inner.zip"), entry("../../../evil")),
+            "game.part1.rar" to listOf(entry("bin/disc.iso"), entry("inner.zip"), entry("../../../evil")),
             "inner.zip" to listOf(entry("inner.txt")),
         )
         val queue = queue()
@@ -253,13 +253,13 @@ class DownloadQueueTest {
         queue.launchRun().join()
         queue.await("a", Status.Completed)
         // an archive in a subfolder is the game's own
-        assertEquals(setOf("bin/game.exe", "inner.txt", "evil", "readme.txt", "extras/art.zip"), files("a"))
+        assertEquals(setOf("bin/disc.iso", "inner.txt", "evil", "readme.txt", "extras/art.zip"), files("a"))
         assertEquals(setOf("a"), root.list()!!.toSet())
     }
 
     @Test
     fun archivesThatBelongToTheGameStay() = test {
-        torrents.finish.value = setOf(magnet("whole"), magnet("zipped"))
+        torrents.finish.value = setOf(magnet("whole"), magnet("zipped"), magnet("nested"))
         // neither can be unpacked, and neither has to be
         torrents.contents = mapOf("Game/Game.exe" to "1", "Game/data.zip" to "2", "Game/data.rar" to "3")
         val queue = queue()
@@ -269,11 +269,25 @@ class DownloadQueueTest {
         assertEquals(setOf("Game.exe", "data.zip", "data.rar"), files("whole"))
 
         torrents.contents = mapOf("Game/game.zip" to "1")
-        archives = mapOf("game.zip" to listOf(entry("Game.exe"), entry("data.zip")), "data.zip" to listOf(entry("level1.map")))
-        queue.add("zipped")
+        for ((name, program) in mapOf("zipped" to "Game.exe", "nested" to "bin/Game.exe")) {
+            archives = mapOf("game.zip" to listOf(entry(program), entry("data.zip")), "data.zip" to listOf(entry("level1.map")))
+            queue.add(name)
+            queue.launchRun().join()
+            queue.await(name, Status.Completed)
+            assertEquals(setOf(program, "data.zip"), files(name))
+        }
+    }
+
+    @Test
+    fun aProgramInASubfolderOfTheDownloadDoesntKeepTheGamePacked() = test {
+        torrents.contents = mapOf("Game/game.zip" to "1", "Game/_Redist/setup.exe" to "2")
+        torrents.finish.value = setOf(magnet("a"))
+        archives = mapOf("game.zip" to listOf(entry("Game.exe")))
+        val queue = queue()
+        queue.add("a")
         queue.launchRun().join()
-        queue.await("zipped", Status.Completed)
-        assertEquals(setOf("Game.exe", "data.zip"), files("zipped"))
+        queue.await("a", Status.Completed)
+        assertEquals(setOf("Game.exe", "_Redist/setup.exe"), files("a"))
     }
 
     @Test

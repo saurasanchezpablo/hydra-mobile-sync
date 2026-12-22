@@ -2323,7 +2323,7 @@ Not on iOS, on purpose: this fork offers downloads on Android only. Nothing belo
 - [ ] ⚠︎ Goes on with the app closed, after it's killed and after a restart, with a progress notification: a user-initiated transfer job from Android 14, a foreground service before — `AndroidDownloadHost.kt`
 - [ ] ⚠︎ Finds people through the torrent's trackers and the DHT, also without a tracker. The app asks https trackers itself, because the torrent library can't check their certificates on a phone — `LibtorrentClient.kt`, `HttpsTrackers.kt`
 - [ ] ⚠︎ Leaves the torrent as soon as it's complete, so nothing is shared after that — `LibtorrentClient.kt`
-- [ ] Files go to `Download/Hydra/<game>`, where other apps can read them. zip, 7z and rar archives (split ones too) are unpacked there, and deleted only once that worked; one with a password or a fault stays, with a message. With an `.exe` next to them they belong to the game or its installer, and nothing is unpacked — `DownloadQueue.kt`, `ArchiveSets.kt`, `Unpacker.kt`
+- [ ] Files go to `Download/Hydra/<game>`, where other apps can read them. zip, 7z and rar archives (split ones too) are unpacked there, and deleted only once that worked; one with a password or a fault stays, with a message. With an `.exe` next to them they belong to the game or its installer, and nothing is unpacked. The same goes for archives that came out of another one, also when the `.exe` is in a subfolder — `DownloadQueue.kt`, `ArchiveSets.kt`, `Unpacker.kt`
 - [ ] ⚠︎ Names in torrents and archives can't lead out of the game's folder (`..`, absolute paths, links) — `SafePaths.kt`
 
 ## onboarding (`feature/onboarding`)
