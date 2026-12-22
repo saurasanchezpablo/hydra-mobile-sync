@@ -68,6 +68,7 @@ import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
 import gg.hydralauncher.mobile.feature.downloads.navigation.downloadScreens
+import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDebrid
 import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDownloadOptions
 import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDownloadSources
 import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDownloads
@@ -316,6 +317,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onCloudSavesClick = navController::navigateToCloudSaves,
                                             onDownloadsClick = navController::navigateToDownloads,
                                             onDownloadSourcesClick = navController::navigateToDownloadSources,
+                                            onDebridClick = navController::navigateToDebrid,
                                         )
                                     }
                                 }

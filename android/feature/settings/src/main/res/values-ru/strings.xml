@@ -87,6 +87,7 @@
     <string name="settings_username_handle">\@%1$s</string>
     <string name="settings_downloads">Загрузки</string>
     <string name="settings_download_sources">Источники загрузки</string>
+    <string name="settings_debrid">Debrid-сервисы</string>
     <string name="settings_self_hosted">Свой сервер</string>
     <string name="settings_self_hosted_off">Не настроен</string>
     <string name="settings_self_hosted_checking">Проверка…</string>

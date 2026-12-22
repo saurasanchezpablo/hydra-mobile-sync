@@ -77,6 +77,7 @@ internal fun SettingsScreen(
     onCloudSavesClick: () -> Unit,
     onDownloadsClick: () -> Unit,
     onDownloadSourcesClick: () -> Unit,
+    onDebridClick: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,6 +99,7 @@ internal fun SettingsScreen(
         onCloudSavesClick = onCloudSavesClick,
         onDownloadsClick = onDownloadsClick,
         onDownloadSourcesClick = onDownloadSourcesClick,
+        onDebridClick = onDebridClick,
         onSelfHostedClick = {
             selfHostedInvalid = false
             editingSelfHosted = true
@@ -125,6 +127,7 @@ internal fun SettingsContent(
     onCloudSavesClick: () -> Unit,
     onDownloadsClick: () -> Unit,
     onDownloadSourcesClick: () -> Unit,
+    onDebridClick: () -> Unit,
     onSelfHostedClick: () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -180,6 +183,8 @@ internal fun SettingsContent(
                             SettingsRow(icon = HydraIcons.Download, title = stringResource(R.string.settings_downloads), onClick = onDownloadsClick)
                             HydraDivider()
                             SettingsRow(icon = HydraIcons.Globe, title = stringResource(R.string.settings_download_sources), onClick = onDownloadSourcesClick)
+                            HydraDivider()
+                            SettingsRow(icon = HydraIcons.Key, title = stringResource(R.string.settings_debrid), onClick = onDebridClick)
                         }
                     }
                     item {

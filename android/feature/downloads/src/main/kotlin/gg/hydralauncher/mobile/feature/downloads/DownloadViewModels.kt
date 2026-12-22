@@ -5,11 +5,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.DebridRepository
 import gg.hydralauncher.mobile.core.data.repository.DownloadSourcesRepository
 import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
 import gg.hydralauncher.mobile.core.model.AddSourceResult
+import gg.hydralauncher.mobile.core.model.DebridAccount
+import gg.hydralauncher.mobile.core.model.DebridService
 import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.DownloadSource
+import gg.hydralauncher.mobile.core.model.SetTokenResult
 import gg.hydralauncher.mobile.core.model.StartDownloadResult
 import gg.hydralauncher.mobile.feature.downloads.navigation.DownloadOptionsRoute
 import javax.inject.Inject
@@ -193,5 +197,46 @@ class DownloadOptionsViewModel @Inject constructor(
         viewModelScope.launch {
             startedChannel.send(downloads.start(route.gameId, route.title, route.coverUrl, option.title, option.sizeBytes, magnet))
         }
+    }
+}
+
+@HiltViewModel
+class DebridViewModel @Inject constructor(private val repository: DebridRepository) : ViewModel() {
+
+    val accounts: StateFlow<List<DebridAccount>> = repository.accounts
+
+    private val checkingState = MutableStateFlow(true)
+    val checking: StateFlow<Boolean> = checkingState.asStateFlow()
+
+    private val savingState = MutableStateFlow(false)
+    val saving: StateFlow<Boolean> = savingState.asStateFlow()
+
+    private val savedChannel = Channel<SetTokenResult>(Channel.BUFFERED)
+    val saved: Flow<SetTokenResult> = savedChannel.receiveAsFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                repository.refresh()
+            } finally {
+                checkingState.value = false
+            }
+        }
+    }
+
+    fun save(service: DebridService, token: String) {
+        if (savingState.value) return
+        savingState.value = true
+        viewModelScope.launch {
+            try {
+                savedChannel.send(repository.setToken(service, token))
+            } finally {
+                savingState.value = false
+            }
+        }
+    }
+
+    fun remove(service: DebridService) {
+        viewModelScope.launch { repository.removeToken(service) }
     }
 }

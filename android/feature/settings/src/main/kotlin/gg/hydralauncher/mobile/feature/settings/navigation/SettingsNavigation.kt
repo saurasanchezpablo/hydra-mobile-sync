@@ -22,6 +22,7 @@ fun SettingsTab(
     onCloudSavesClick: () -> Unit,
     onDownloadsClick: () -> Unit,
     onDownloadSourcesClick: () -> Unit,
+    onDebridClick: () -> Unit,
 ) {
     SettingsScreen(
         onMyProfileClick = onMyProfileClick,
@@ -29,6 +30,7 @@ fun SettingsTab(
         onCloudSavesClick = onCloudSavesClick,
         onDownloadsClick = onDownloadsClick,
         onDownloadSourcesClick = onDownloadSourcesClick,
+        onDebridClick = onDebridClick,
     )
 }
 

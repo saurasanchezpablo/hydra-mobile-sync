@@ -87,6 +87,7 @@
     <string name="settings_username_handle">\@%1$s</string>
     <string name="settings_downloads">Descargas</string>
     <string name="settings_download_sources">Fuentes de descarga</string>
+    <string name="settings_debrid">Servicios debrid</string>
     <string name="settings_self_hosted">Servidor propio</string>
     <string name="settings_self_hosted_off">Sin configurar</string>
     <string name="settings_self_hosted_checking">Comprobando…</string>

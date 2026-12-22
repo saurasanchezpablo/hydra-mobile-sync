@@ -69,4 +69,24 @@
         <item quantity="many">%1$d вариантов загрузки</item>
         <item quantity="other">%1$d варианта загрузки</item>
     </plurals>
+    <string name="debrid_title">Debrid-сервисы</string>
+    <string name="debrid_about">Если у вас есть аккаунт в одном из этих сервисов, он получает торренты и файлы по ссылкам за вас, а телефон загружает их с его серверов. Токены хранятся на этом телефоне в зашифрованном виде и отправляются только своему сервису.</string>
+    <string name="debrid_add">Добавить токен</string>
+    <string name="debrid_replace">Заменить токен</string>
+    <string name="debrid_not_set">Не настроено. Нажмите, чтобы добавить токен.</string>
+    <string name="debrid_checking">Проверка…</string>
+    <string name="debrid_unknown">Не удалось проверить токен в %1$s. Проверьте подключение.</string>
+    <string name="debrid_works">Токен работает</string>
+    <string name="debrid_works_until">Токен работает · оплачено до %1$s</string>
+    <string name="debrid_free">Токен работает, но для загрузки нужен платный тариф.</string>
+    <string name="debrid_rejected">%1$s отклоняет ваш токен. Нажмите, чтобы вставить новый.</string>
+    <string name="debrid_remove_named">Удалить токен %1$s</string>
+    <string name="debrid_remove_title">Удалить токен?</string>
+    <string name="debrid_remove_text">Токен %1$s будет удалён с этого телефона. Загрузки через этот сервис не будут работать, пока вы не добавите новый.</string>
+    <string name="debrid_token_text">Вставьте API-токен вашего аккаунта %1$s.</string>
+    <string name="debrid_token_hint">API-токен</string>
+    <string name="debrid_token_page">Открыть страницу с моим токеном</string>
+    <string name="debrid_token_rejected">%1$s отклоняет этот токен. Скопируйте его со страницы ещё раз.</string>
+    <string name="debrid_token_unreachable">%1$s недоступен, поэтому токен не сохранён. Проверьте подключение и повторите.</string>
+    <string name="debrid_save">Сохранить</string>
 </resources>

@@ -68,4 +68,24 @@
         <item quantity="one">%1$d download option</item>
         <item quantity="other">%1$d download options</item>
     </plurals>
+    <string name="debrid_title">Debrid services</string>
+    <string name="debrid_about">With an account at one of these services, it fetches torrents and hoster links for you and the phone downloads from its servers. Your tokens are stored encrypted on this phone and are only sent to their own service.</string>
+    <string name="debrid_add">Add token</string>
+    <string name="debrid_replace">Replace token</string>
+    <string name="debrid_not_set">Not set up. Tap to add your token.</string>
+    <string name="debrid_checking">Checking…</string>
+    <string name="debrid_unknown">Couldn\'t ask %1$s about your token. Check your connection.</string>
+    <string name="debrid_works">Your token works</string>
+    <string name="debrid_works_until">Your token works · paid until %1$s</string>
+    <string name="debrid_free">Your token works, but downloading needs a paid plan.</string>
+    <string name="debrid_rejected">%1$s rejects your token. Tap to paste a new one.</string>
+    <string name="debrid_remove_named">Remove the %1$s token</string>
+    <string name="debrid_remove_title">Remove token?</string>
+    <string name="debrid_remove_text">Your %1$s token will be deleted from this phone. Downloads through it will fail until you add one again.</string>
+    <string name="debrid_token_text">Paste the API token of your %1$s account.</string>
+    <string name="debrid_token_hint">API token</string>
+    <string name="debrid_token_page">Open the page with my token</string>
+    <string name="debrid_token_rejected">%1$s rejects this token. Copy it again from its page.</string>
+    <string name="debrid_token_unreachable">%1$s can\'t be reached, so the token wasn\'t saved. Check your connection and try again.</string>
+    <string name="debrid_save">Save</string>
 </resources>

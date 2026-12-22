@@ -68,4 +68,24 @@
         <item quantity="many">%1$d de opciones de descarga</item>
         <item quantity="other">%1$d opciones de descarga</item>
     </plurals>
+    <string name="debrid_title">Servicios debrid</string>
+    <string name="debrid_about">Con una cuenta en uno de estos servicios, este obtiene los torrents y los enlaces por ti y el teléfono descarga de sus servidores. Tus tokens se guardan cifrados en este teléfono y solo se envían a su propio servicio.</string>
+    <string name="debrid_add">Añadir token</string>
+    <string name="debrid_replace">Cambiar token</string>
+    <string name="debrid_not_set">Sin configurar. Toca para añadir tu token.</string>
+    <string name="debrid_checking">Comprobando…</string>
+    <string name="debrid_unknown">No se ha podido preguntar a %1$s por tu token. Comprueba tu conexión.</string>
+    <string name="debrid_works">Tu token funciona</string>
+    <string name="debrid_works_until">Tu token funciona · pagado hasta el %1$s</string>
+    <string name="debrid_free">Tu token funciona, pero para descargar hace falta un plan de pago.</string>
+    <string name="debrid_rejected">%1$s rechaza tu token. Toca para pegar uno nuevo.</string>
+    <string name="debrid_remove_named">Quitar el token de %1$s</string>
+    <string name="debrid_remove_title">¿Quitar el token?</string>
+    <string name="debrid_remove_text">Tu token de %1$s se borrará de este teléfono. Las descargas a través de él fallarán hasta que añadas otro.</string>
+    <string name="debrid_token_text">Pega el token de API de tu cuenta de %1$s.</string>
+    <string name="debrid_token_hint">Token de API</string>
+    <string name="debrid_token_page">Abrir la página con mi token</string>
+    <string name="debrid_token_rejected">%1$s rechaza este token. Cópialo otra vez de su página.</string>
+    <string name="debrid_token_unreachable">No se puede conectar con %1$s, así que el token no se ha guardado. Comprueba tu conexión y reinténtalo.</string>
+    <string name="debrid_save">Guardar</string>
 </resources>
