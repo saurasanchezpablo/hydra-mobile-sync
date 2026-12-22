@@ -48,6 +48,7 @@ internal class Unpacker @Inject constructor(private val opener: ArchiveReader.Op
     suspend fun unpack(volumes: List<File>, folder: File, onProgress: (bytesRead: Long) -> Unit) {
         val paths = SafePaths()
         val written = HashMap<String, File>()
+        val buffer = ByteBuffer.allocateDirect(BUFFER_BYTES)
         var isEmpty = true
         opener.open(volumes).use { reader ->
             while (true) {
@@ -62,7 +63,7 @@ internal class Unpacker @Inject constructor(private val opener: ArchiveReader.Op
                         val target = folder.inside(paths.file(entry.name) ?: continue)
                         target.parentFile?.mkdirs()
                         if (entry.sameAs == null) {
-                            write(reader, entry, target, onProgress)
+                            write(reader, entry, target, buffer, onProgress)
                         } else {
                             val original = written[entry.sameAs] ?: throw DownloadProblem(DownloadFailure.BadArchive)
                             folder.requireSpace(original.length())
@@ -76,10 +77,9 @@ internal class Unpacker @Inject constructor(private val opener: ArchiveReader.Op
         if (isEmpty) throw DownloadProblem(DownloadFailure.BadArchive)
     }
 
-    private suspend fun write(reader: ArchiveReader, entry: ArchiveReader.Entry, target: File, onProgress: (Long) -> Unit) {
+    private suspend fun write(reader: ArchiveReader, entry: ArchiveReader.Entry, target: File, buffer: ByteBuffer, onProgress: (Long) -> Unit) {
         val folder = target.parentFile ?: throw IOException("No folder")
         folder.requireSpace(entry.size ?: 0)
-        val buffer = ByteBuffer.allocateDirect(BUFFER_BYTES)
         var size = 0L
         FileOutputStream(target).channel.use { output ->
             while (true) {
