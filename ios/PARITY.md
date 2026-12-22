@@ -613,7 +613,7 @@ Opened from a profile's game list when the viewer can compare, else that tap ope
 
 Android only. iOS doesn't let an app run native code it downloaded, which is how the built-in player works, and GameNative is an Android app. The game page on iOS has no Play button and nothing in its place.
 
-- What iOS leaves out: the Play button and its sheet (`PlaySection.kt`, `PlaySheet.kt`), the access to all files it asks for, and the playtime it sends with `PUT profile/games/{shop}/{objectId}` (`PlaytimeReporter.kt`).
+- What iOS leaves out: the Play button and its sheet (`PlaySection.kt`, `PlaySheet.kt`), taking the game's folder from its finished download (`PlayViewModel.kt`), the access to all files it asks for, and the playtime it sends with `PUT profile/games/{shop}/{objectId}` (`PlaytimeReporter.kt`).
 - What iOS still shows: time played on an Android phone, which reaches the library like time played on a PC.
 
 ## friends (`feature/friends`)

@@ -1,7 +1,10 @@
 package gg.hydralauncher.mobile.feature.play
 
+import gg.hydralauncher.mobile.core.model.GameDownload
+import gg.hydralauncher.mobile.core.model.GameDownload.Status
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,6 +61,36 @@ class GameFolderTest {
         // After installing, the game takes over from its installer.
         val installed = listOf(File("/games/a/Celeste.exe"), File("/games/a/setup.exe"))
         assertEquals(installed[0], pickProgram(installed, current = "/games/a/setup.exe"))
+    }
+
+    @Test
+    fun theGamesNewestFinishedDownloadHasItsFiles() {
+        fun download(gameId: String, folder: String, status: Status) =
+            GameDownload(folder, gameId, "Celeste", coverUrl = null, optionTitle = "Celeste v1", status, "Download/Hydra/$folder")
+
+        val downloads = listOf(
+            download("steam:504230", "Celeste (3)", Status.Downloading),
+            download("steam:504230", "Celeste", Status.Completed),
+            download("steam:504230", "Celeste (2)", Status.Completed),
+            download("steam:1", "Other", Status.Completed),
+        )
+        assertEquals("Download/Hydra/Celeste (2)", finishedFolder(downloads, "steam:504230"))
+        assertNull(finishedFolder(downloads.take(1), "steam:504230"))
+        assertNull(finishedFolder(downloads, "steam:2"))
+    }
+
+    @Test
+    fun aDownloadNeverReplacesFilesThatAreInUse() {
+        val downloaded = File(temp.root, "Celeste")
+        fun setup(folder: File, exe: String) = PlaySetup(folder.path, File(folder, exe).path, GamePlayer.Hydra)
+
+        assertTrue(needsFiles(null, downloaded))
+        file("Celeste/Celeste.exe")
+        assertFalse(needsFiles(setup(downloaded, "Celeste.exe"), downloaded))
+        // Downloaded again after deleting it, with another program.
+        assertTrue(needsFiles(setup(downloaded, "Old.exe"), downloaded))
+        // Chosen by hand, maybe on a memory card that isn't in right now.
+        assertFalse(needsFiles(setup(File("/storage/1A2B-3C4D/Celeste"), "Celeste.exe"), downloaded))
     }
 
     @Test

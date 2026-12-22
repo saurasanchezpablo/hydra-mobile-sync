@@ -8,6 +8,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
 import gg.hydralauncher.mobile.core.model.Game
 import java.io.File
 import javax.inject.Inject
@@ -18,6 +19,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,6 +30,7 @@ import kotlinx.coroutines.withContext
 internal class PlayViewModel @Inject constructor(
     private val store: PlaySetupStore,
     private val gameNative: GameNative,
+    private val downloads: DownloadsRepository,
     val player: HydraPlayer,
 ) : ViewModel() {
     val setups: StateFlow<Map<String, PlaySetup>> = store.setups
@@ -87,7 +92,7 @@ internal class PlayViewModel @Inject constructor(
             val program = pickProgram(found, store.setups.value[gameId]?.exe) ?: return@launch refuseFolder(R.string.play_files_none)
             _folderError.value = null
             _programs.value = found
-            val fallback = if (player.support() == PlayerSupport.Unsupported) GamePlayer.GameNative else GamePlayer.Hydra
+            val fallback = defaultPlayer()
             store.update(gameId) {
                 if (it?.exe == program.path) {
                     it.copy(folder = folder.path, gameNativeId = null)
@@ -99,6 +104,23 @@ internal class PlayViewModel @Inject constructor(
             if (setup.player == GamePlayer.GameNative) identify(gameId, setup)
         }
     }
+
+    /** Sets the game up with its finished download, now or as soon as there is one. */
+    suspend fun setUpFromDownload(gameId: String) {
+        downloads.downloads.map { finishedFolder(it, gameId) }.distinctUntilChanged().filterNotNull().collect { path ->
+            val folder = File(Environment.getExternalStorageDirectory(), path)
+            val before = store.setups.value[gameId]
+            val found = withContext(Dispatchers.IO) { if (needsFiles(before, folder)) findPrograms(folder) else emptyList() }
+            val program = found.firstOrNull() ?: return@collect
+            val fallback = defaultPlayer()
+            _programs.value = found
+            // Not over a folder chosen in the meantime.
+            store.update(gameId) { if (it == before) PlaySetup(folder.path, program.path, it?.player ?: fallback) else it }
+        }
+    }
+
+    private suspend fun defaultPlayer(): GamePlayer =
+        if (player.support() == PlayerSupport.Unsupported) GamePlayer.GameNative else GamePlayer.Hydra
 
     private fun refuseFolder(@StringRes reason: Int) {
         _folderError.value = reason

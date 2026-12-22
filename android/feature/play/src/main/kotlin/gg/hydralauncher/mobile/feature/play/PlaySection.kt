@@ -40,6 +40,7 @@ import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
+import java.io.File
 import kotlinx.coroutines.launch
 
 /** The game page's Play button. Nothing for console classics, or before Android 11. */
@@ -51,6 +52,7 @@ fun PlaySection(game: Game) {
     val setups by viewModel.setups.collectAsStateWithLifecycle()
     val setup = setups[game.id]
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(viewModel, game.id) { viewModel.setUpFromDownload(game.id) }
 
     val snackbar = LocalSnackbarHostState.current
     val resources = LocalResources.current
@@ -70,17 +72,21 @@ fun PlaySection(game: Game) {
         val session = sdk?.sessions?.state?.collectAsStateWithLifecycle()?.value
         val startingId by viewModel.player.starting.collectAsStateWithLifecycle()
         val starting = startingId == game.id
+        val running = setup != null && session != null && isRunning(session, setup)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             HydraButton(
                 text = stringResource(
                     when {
                         setup == null -> R.string.play_on_phone
                         starting -> R.string.play_starting
-                        session != null && isRunning(session, setup) -> R.string.play_resume
+                        running -> R.string.play_resume
                         else -> R.string.play_now
                     },
                 ),
-                onClick = { if (setup == null) sheetOpen = true else viewModel.play(activity, game) },
+                onClick = {
+                    // An installer goes through the sheet, which says where to install the game.
+                    if (setup == null || (!running && isInstaller(File(setup.exe)))) sheetOpen = true else viewModel.play(activity, game)
+                },
                 style = if (setup == null) HydraButtonStyle.Outline else HydraButtonStyle.Primary,
                 leadingIcon = HydraIcons.Play,
                 enabled = !starting,
