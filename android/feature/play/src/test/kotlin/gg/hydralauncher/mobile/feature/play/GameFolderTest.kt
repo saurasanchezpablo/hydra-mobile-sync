@@ -49,6 +49,18 @@ class GameFolderTest {
     }
 
     @Test
+    fun choosingTheFolderAgainKeepsTheProgram() {
+        val found = listOf(File("/games/a/Celeste.exe"), File("/games/a/Launcher.exe"))
+        assertEquals(found[1], pickProgram(found, current = "/games/a/Launcher.exe"))
+        assertEquals(found[0], pickProgram(found, current = "/games/a/Gone.exe"))
+        assertEquals(found[0], pickProgram(found, current = null))
+        assertNull(pickProgram(emptyList(), current = "/games/a/Launcher.exe"))
+        // After installing, the game takes over from its installer.
+        val installed = listOf(File("/games/a/Celeste.exe"), File("/games/a/setup.exe"))
+        assertEquals(installed[0], pickProgram(installed, current = "/games/a/setup.exe"))
+    }
+
+    @Test
     fun gameNativeGetsANumberItKeeps() {
         val id = gameNativeId(temp.root)
         assertTrue(id > 0)

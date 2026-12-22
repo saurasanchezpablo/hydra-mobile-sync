@@ -84,12 +84,16 @@ internal class PlayViewModel @Inject constructor(
             val folder = pickedFolder(tree.authority, DocumentsContract.getTreeDocumentId(tree), storage)
                 ?: return@launch refuseFolder(R.string.play_files_not_on_phone)
             val found = withContext(Dispatchers.IO) { findPrograms(folder) }
-            val program = found.firstOrNull() ?: return@launch refuseFolder(R.string.play_files_none)
+            val program = pickProgram(found, store.setups.value[gameId]?.exe) ?: return@launch refuseFolder(R.string.play_files_none)
             _folderError.value = null
             _programs.value = found
             val fallback = if (player.support() == PlayerSupport.Unsupported) GamePlayer.GameNative else GamePlayer.Hydra
             store.update(gameId) {
-                if (it?.folder == folder.path && it.exe == program.path) it else PlaySetup(folder.path, program.path, it?.player ?: fallback)
+                if (it?.exe == program.path) {
+                    it.copy(folder = folder.path, gameNativeId = null)
+                } else {
+                    PlaySetup(folder.path, program.path, it?.player ?: fallback)
+                }
             }
             val setup = store.setups.value.getValue(gameId)
             if (setup.player == GamePlayer.GameNative) identify(gameId, setup)

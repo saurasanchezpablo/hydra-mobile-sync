@@ -47,6 +47,13 @@ internal fun findPrograms(folder: File): List<File> = folder.walkTopDown()
     )
     .toList()
 
+/**
+ * Keeps the program chosen before, if it's still there: its saves in the built-in player are tied to it.
+ * Not an installer, which may have just put the game in this folder.
+ */
+internal fun pickProgram(found: List<File>, current: String?): File? =
+    found.firstOrNull { it.path == current && !isInstaller(it) } ?: found.firstOrNull()
+
 internal fun isInstaller(exe: File): Boolean = INSTALLERS.matches(exe.nameWithoutExtension)
 
 /**
