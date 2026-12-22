@@ -4,4 +4,6 @@
     <exclude domain="sharedpref" path="hydra_auth.xml" />
     <exclude domain="root" path="app_webview/" />
     <exclude domain="file" path="offline/" />
+    <exclude domain="file" path="downloads/" />
+    <exclude domain="file" path="download-sources.json" />
 </full-backup-content>

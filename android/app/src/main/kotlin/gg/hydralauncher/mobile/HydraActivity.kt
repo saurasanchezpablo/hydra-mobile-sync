@@ -10,19 +10,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
+import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
+import gg.hydralauncher.mobile.core.downloads.ACTION_OPEN_DOWNLOADS
 import gg.hydralauncher.mobile.push.PushIntents
 import gg.hydralauncher.mobile.push.PushNotifier
 import gg.hydralauncher.mobile.ui.HydraApp
 import gg.hydralauncher.mobile.ui.HydraAppViewModel
 import gg.hydralauncher.mobile.ui.LaunchState
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class HydraActivity : ComponentActivity() {
     @Inject lateinit var displayPreferences: DisplayPreferencesRepository
     @Inject lateinit var pushNotifier: PushNotifier
+    @Inject lateinit var downloads: DownloadsRepository
     private val appViewModel: HydraAppViewModel by viewModels()
     private var openedAnotherApp = false
 
@@ -51,6 +56,8 @@ class HydraActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         openedAnotherApp = false
+        // the system only lets downloads start while the app is on screen
+        lifecycleScope.launch { downloads.resumeQueue() }
     }
 
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
@@ -67,6 +74,7 @@ class HydraActivity : ComponentActivity() {
 
     private fun openPush(intent: Intent?) {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action == ACTION_OPEN_DOWNLOADS) appViewModel.openDownloads()
         PushIntents.data(intent)?.let(appViewModel::openPush)
         PushIntents.tag(intent)?.let(pushNotifier::refreshSummaries)
     }

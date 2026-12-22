@@ -69,6 +69,11 @@ android {
         buildConfig = true
     }
 
+    packaging {
+        // Downloads only work on arm64 (see core/downloads), so other processors don't need the unpacker.
+        jniLibs.excludes += listOf("armeabi-v7a", "x86", "x86_64").map { "lib/$it/libarchive-jni.so" }
+    }
+
     androidResources {
         // Lists the app's languages in Android 13's per-app language setting, from the values-* folders.
         generateLocaleConfig = true
@@ -99,6 +104,7 @@ tasks.matching { it.name.startsWith("uploadCrashlyticsMappingFile") }.configureE
 dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
+    implementation(projects.core.downloads)
     implementation(projects.core.ui)
     implementation(projects.feature.onboarding)
     implementation(projects.feature.home)
@@ -112,6 +118,7 @@ dependencies {
     implementation(projects.feature.screenshots)
     implementation(projects.feature.leaderboards)
     implementation(projects.feature.cloud)
+    implementation(projects.feature.downloads)
     implementation(projects.feature.recompilations)
 
     implementation(libs.androidx.core.ktx)

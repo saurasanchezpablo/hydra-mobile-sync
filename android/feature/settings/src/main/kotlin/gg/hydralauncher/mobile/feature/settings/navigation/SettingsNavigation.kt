@@ -20,8 +20,16 @@ fun SettingsTab(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onSectionClick: (SettingsSection) -> Unit,
     onCloudSavesClick: () -> Unit,
+    onDownloadsClick: () -> Unit,
+    onDownloadSourcesClick: () -> Unit,
 ) {
-    SettingsScreen(onMyProfileClick = onMyProfileClick, onSectionClick = onSectionClick, onCloudSavesClick = onCloudSavesClick)
+    SettingsScreen(
+        onMyProfileClick = onMyProfileClick,
+        onSectionClick = onSectionClick,
+        onCloudSavesClick = onCloudSavesClick,
+        onDownloadsClick = onDownloadsClick,
+        onDownloadSourcesClick = onDownloadSourcesClick,
+    )
 }
 
 @Serializable
