@@ -60,9 +60,7 @@ internal class LinkDownloader(
     }
 
     /** Something this download has to fetch. */
-    private class Wanted(val link: String, val path: String?, val file: RemoteFile) {
-        val key = if (path == null) link else "$link $path"
-    }
+    private class Wanted(val link: String, val path: String?, val file: RemoteFile, val key: String)
 
     /** The address no longer gives the file. A new one may, or else [failure] is what's wrong. */
     private class AddressRefused(val failure: DownloadFailure) : IOException(failure.name)
@@ -78,14 +76,18 @@ internal class LinkDownloader(
         private var wanted = emptyList<Wanted>()
 
         suspend fun run(links: List<String>) {
-            wanted = links.flatMap { link ->
+            val keys = HashSet<String>()
+            wanted = links.distinct().flatMap { link ->
                 val found = ask(link) { source.files(link) }
                 if (found.isEmpty()) throw DownloadProblem(DownloadFailure.LinkDead, link = link)
                 val places = withoutWrapper(found.map { it.path.orEmpty() })
-                found.zip(places) { file, place -> Wanted(link, place.ifEmpty { null }, file) }
+                found.zip(places) { file, place ->
+                    var key = if (place.isEmpty()) link else "$link $place"
+                    // a folder on the web can have two files with the same name
+                    while (!keys.add(key)) key += " (2)"
+                    Wanted(link, place.ifEmpty { null }, file, key)
+                }
             }
-            // two files of a link can't share a name
-            wanted = wanted.distinctBy { it.key }
             for (item in wanted) {
                 val saved = files[item.key]
                 if (saved?.complete != true || folder.inside(saved.path).length() != saved.done) fetch(item)

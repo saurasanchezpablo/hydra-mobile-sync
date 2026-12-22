@@ -267,6 +267,18 @@ class LinkDownloaderTest {
     }
 
     @Test
+    fun filesWithTheSameNameAreAllKept() = test {
+        contents["/1"] = byteArrayOf(1)
+        contents["/2"] = byteArrayOf(2)
+        val source = LinkSource { listOf(RemoteFile("a.zip", 1) { address("/1") }, RemoteFile("a.zip", 1) { address("/2") }) }
+        download(source).toList()
+        assertEquals(setOf<Byte>(1, 2), folder.listFiles()!!.map { it.readBytes().single() }.toSet())
+        // and neither is fetched again
+        download(source).toList()
+        assertEquals(1 to 1, starts("/1").size to starts("/2").size)
+    }
+
+    @Test
     fun partsKeepTheirNamesAndFinishedOnesStay() = test {
         val links = arrayOf("https://hoster.example/a#game.part1.rar", "https://hoster.example/b#game.part2.rar")
         contents["/a"] = content.copyOf(500)
