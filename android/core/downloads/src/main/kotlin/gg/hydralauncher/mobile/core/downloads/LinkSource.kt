@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.core.downloads
 
+import kotlin.time.Duration.Companion.minutes
 import okhttp3.Headers
 import okhttp3.Headers.Companion.headersOf
 import okhttp3.HttpUrl
@@ -24,6 +25,9 @@ internal class FileAddress(
     val headers: Headers = headersOf(),
     val name: String? = null,
 )
+
+/** How long a debrid service gets to have a torrent ready. */
+internal val PREPARING_LIMIT = 30.minutes
 
 /** The debrid service is still getting the files itself. */
 internal class NotReady(

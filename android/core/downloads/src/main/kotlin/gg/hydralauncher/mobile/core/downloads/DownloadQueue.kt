@@ -24,7 +24,6 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
@@ -439,8 +438,7 @@ internal class DownloadQueue(
         const val FOLDER = "Hydra"
         const val UNPACK_ROUNDS = 2
 
-        /** How long a debrid service gets to have a torrent ready, and how much of that before the next download's turn. */
-        val PREPARING_LIMIT = 30.minutes
+        /** How much of [PREPARING_LIMIT] before the next download's turn. */
         val PREPARING_TURN = 30.seconds
         val TorrentId = Regex("""xt=urn:bt[a-z]+:([^&]+)""", RegexOption.IGNORE_CASE)
 

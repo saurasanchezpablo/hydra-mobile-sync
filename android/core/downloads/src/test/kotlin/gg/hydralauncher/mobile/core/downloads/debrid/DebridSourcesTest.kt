@@ -9,6 +9,7 @@ import gg.hydralauncher.mobile.core.network.debrid.DebridException
 import gg.hydralauncher.mobile.core.network.debrid.createDebridApis
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -173,7 +174,7 @@ class DebridSourcesTest {
 
     @Test
     fun torBox() {
-        val source = TorBox(apis().torBox) { "token" }
+        val source = TorBox(apis().torBox, { "token" })
         fun list(torrent: String) = 200 to """{"success":true,"error":null,"detail":"Found.","data":[{"id":1,"hash":"00","name":"other"}$torrent]}"""
         fun torrent(state: String, ready: Boolean) =
             """,{"id":2,"hash":"$HASH","name":"Game","download_state":"$state","download_finished":$ready,"download_present":$ready,"progress":0.75,
@@ -196,13 +197,40 @@ class DebridSourcesTest {
     }
 
     @Test
+    fun torBoxGetsATorrentAgainWhenItHasToBe() {
+        var token = "mine"
+        val source = TorBox(apis().torBox, { token })
+        fun added() = calls.count { it == "POST /torrents/createtorrent" }
+        val none = 200 to """{"success":true,"data":[]}"""
+        answers["GET /torrents/mylist"] = none
+        answers["POST /torrents/createtorrent"] = 200 to """{"success":true,"data":{"torrent_id":2,"hash":"$HASH"}}"""
+        assertNull(source.progress())
+        // it failed there, and the user deleted it
+        answers["GET /torrents/mylist"] = 200 to """{"success":true,"data":[{"id":2,"hash":"$HASH","download_state":"failed"}]}"""
+        assertEquals(DownloadFailure.LinkDead, source.failure())
+        answers["GET /torrents/mylist"] = none
+        assertNull(source.progress())
+        assertEquals(2, added())
+        // another account doesn't have it
+        token = "another"
+        assertNull(source.progress())
+        assertEquals(3, added())
+        assertNull(source.progress())
+        assertEquals(3, added())
+        // it was never listed, and that's too long ago
+        val impatient = TorBox(apis().torBox, { token }, forgetAfter = Duration.ZERO)
+        repeat(2) { assertNull(impatient.progress()) }
+        assertEquals(5, added())
+    }
+
+    @Test
     fun aTokenTheyDontTakeIsTheUsersToFix() {
         val apis = apis()
         val sources = listOf(
             RealDebrid(apis.realDebrid) { "x" },
             AllDebrid(apis.allDebrid) { "x" },
             Premiumize(apis.premiumize) { "x" },
-            TorBox(apis.torBox) { "x" },
+            TorBox(apis.torBox, { "x" }),
         )
         answers["GET /torrents"] = 401 to """{"error":"bad_token","error_code":8}"""
         answers["POST /v4/magnet/upload"] = 200 to """{"status":"error","error":{"code":"AUTH_BAD_APIKEY","message":"The auth apikey is invalid"}}"""
