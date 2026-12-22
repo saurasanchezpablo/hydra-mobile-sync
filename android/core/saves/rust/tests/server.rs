@@ -287,6 +287,34 @@ fn a_save_gone_before_a_late_sync_comes_back() {
     assert_eq!(pc.machine.files(), everywhere("PC"));
 }
 
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_late_sync_doesnt_bring_back_a_deleted_game() {
+    let connection = Connection::start();
+    let (account, game) = (Account::new("uninstalled"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    phone.sync(Step::BeforeGame);
+    save_everywhere(&phone.machine, "phone");
+    connection.lose();
+    assert_eq!(phone.sync(Step::Sync), failed(OFFLINE));
+    fs::remove_dir_all(&phone.machine.folder).unwrap();
+    connection.restore();
+    let (on_phone, on_server) = (phone.machine.files(), pc.snapshot());
+    assert_eq!(phone.sync(Step::Sync), failed(OUTSIDE));
+    assert!(!phone.machine.folder.exists());
+    assert_eq!(phone.machine.files(), on_phone);
+    assert_eq!(pc.snapshot(), on_server);
+
+    // downloaded again
+    fs::create_dir_all(&phone.machine.folder).unwrap();
+    write(&phone.machine.exe, "MZ");
+    assert_eq!(phone.sync(Step::Sync).state, Some("synced"));
+    let mut expected = everywhere("phone");
+    expected.insert("game/Saves/deep/world.dat".into(), "PC".into());
+    assert_eq!(phone.machine.files(), expected);
+}
+
 const SLOTS: usize = 150;
 
 /// The `old` save doesn't have every slot yet.

@@ -149,7 +149,8 @@ impl Machine {
 }
 
 fn list(folder: &Path, name: &str, files: &mut BTreeMap<String, String>) {
-    for entry in fs::read_dir(folder).unwrap() {
+    // a deleted game has no folder
+    for entry in fs::read_dir(folder).into_iter().flatten() {
         let entry = entry.unwrap();
         let name = format!("{name}/{}", entry.file_name().to_string_lossy());
         let path = entry.path();
