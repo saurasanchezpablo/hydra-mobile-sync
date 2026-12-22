@@ -42,6 +42,7 @@ class DownloadSourcesRepositoryTest {
 
     /** Hydra itself is down: the account's list, if a self-hosted server has it, isn't. */
     private var hydraFails: Int? = null
+    private var deletedUrl: String? = null
     private var userId = "Me000001"
     private var subscribed = false
     private var options = "[]"
@@ -59,6 +60,7 @@ class DownloadSourcesRepositoryTest {
                 val body = request.body?.utf8().orEmpty()
                 requests += "${request.method} $path"
                 hydraFails?.let { code -> if ("/profile/" !in path) return error(code) }
+                if (request.method == "DELETE") deletedUrl = request.url.queryParameter("url")
                 return when ("${request.method} $path") {
                     "GET /profile/me" -> {
                         val plan = if (subscribed) ""","subscription":{"expiresAt":"2999-01-01T00:00:00.000Z","plan":{"type":"Cloud"}}""" else ""
@@ -140,6 +142,7 @@ class DownloadSourcesRepositoryTest {
         repository.add(A)
         repository.add(B)
         assertTrue(repository.remove(repository.sources.value.first { it.url == A }))
+        assertEquals(A, deletedUrl)
         assertEquals(listOf(B), listed.toList())
         listed.clear()
         assertTrue(repository.refresh())
@@ -227,8 +230,12 @@ class DownloadSourcesRepositoryTest {
     @Test
     fun hydraCloudKeepsThemForSubscribers() = test {
         subscribed = true
-        assertEquals(AddSourceResult.Added, repository(selfHosted = null).add(A))
+        val repository = repository(selfHosted = null)
+        assertEquals(AddSourceResult.Added, repository.add(A))
         assertEquals(listOf(A), listed.toList())
+        // it goes by the id; only a self-hosted server needs the address
+        assertTrue(repository.remove(repository.awaitUrls(A).single()))
+        assertNull(deletedUrl)
     }
 
     @Test

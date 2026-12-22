@@ -127,7 +127,9 @@ internal class NetworkDownloadSourcesRepository(
     override suspend fun remove(source: DownloadSource): Boolean = lock.withLock {
         val match = current().firstOrNull { sameUrl(it.url, source.url) } ?: return true
         val removed = attemptResult {
-            if (store() != null) api.deleteProfileDownloadSource(id = match.id.orEmpty(), url = match.url)
+            store()?.let { store ->
+                api.deleteProfileDownloadSource(id = match.id.orEmpty(), url = match.url.takeIf { store.place != HYDRA_CLOUD })
+            }
         }
         val gone = (removed.exceptionOrNull() as? HttpException)?.code() == HTTP_NOT_FOUND
         if (removed.isFailure && !gone && match.owner != null) return false

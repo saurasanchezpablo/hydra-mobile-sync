@@ -622,7 +622,7 @@ interface HydraApi {
     @DELETE("profile/download-sources")
     suspend fun deleteProfileDownloadSource(
         @Query("downloadSourceId") id: String,
-        @Query("url") url: String,
+        @Query("url") url: String?,
         @Query("all") all: Boolean = false,
     )
 
