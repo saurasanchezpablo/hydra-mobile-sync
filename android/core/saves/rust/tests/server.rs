@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use hydra_saves::{NO_PREFIX, OFFLINE, OUTSIDE, Request, Step};
+use hydra_saves::{NO_PREFIX, OFFLINE, OUTSIDE, Request, Step, UNSUPPORTED};
 use support::*;
 
 const RULES: [&str; 3] = [
@@ -114,7 +114,9 @@ fn in_a_conflict_nothing_changes_until_one_side_is_chosen() {
         pc.play(|machine| save_everywhere(machine, "PC again"));
         let on_server = pc.snapshot();
         for step in [Step::BeforeGame, Step::Sync] {
-            assert_eq!(phone.sync(step), done("conflict", "conflict"));
+            let reply = phone.sync(step);
+            assert!(reply.phone_changed_at < reply.server_changed_at);
+            assert_conflict(reply);
             assert_eq!(phone.machine.files(), everywhere("phone"));
             assert_eq!(pc.snapshot(), on_server);
         }
@@ -134,7 +136,7 @@ fn two_different_saves_that_never_met_are_a_conflict() {
     let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
     pc.play(|machine| save_everywhere(machine, "PC"));
     save_everywhere(&phone.machine, "phone");
-    assert_eq!(phone.sync(Step::BeforeGame), done("conflict", "conflict"));
+    assert_conflict(phone.sync(Step::BeforeGame));
     assert_eq!(phone.machine.files(), everywhere("phone"));
 }
 
@@ -223,7 +225,7 @@ fn a_save_the_server_got_after_losing_the_last_one_is_a_conflict() {
     phone.sync(Step::BeforeGame);
     pc.empty_server();
     pc.play(|machine| save_everywhere(machine, "an older one"));
-    assert_eq!(phone.sync(Step::BeforeGame), done("conflict", "conflict"));
+    assert_conflict(phone.sync(Step::BeforeGame));
     assert_eq!(phone.machine.files(), everywhere("PC"));
 }
 
@@ -246,7 +248,7 @@ fn a_save_missing_since_before_the_game_isnt_deleted_elsewhere() {
         connection.restore();
         if let Some(choice) = choice {
             pc.play(|machine| write(&slot(machine, 1), "PC again"));
-            assert_eq!(phone.sync(Step::Sync), done("conflict", "conflict"));
+            assert_conflict(phone.sync(Step::Sync));
             assert_eq!(phone.sync(choice).state, Some("synced"));
         } else {
             assert_eq!(phone.sync(Step::Sync).state, Some("synced"));
@@ -453,10 +455,10 @@ fn a_restore_killed_halfway_keeps_the_old_save_of_a_file_it_cant_read() {
 #[test]
 #[ignore = "needs a server: test.sh"]
 fn what_the_game_wrote_after_a_killed_restore_stays() {
-    let connection = Connection::start();
+    Connection::start();
     let (account, game) = (Account::new("played"), Game::new(&RULES));
     let machine = killed_halfway(&account, &game);
-    // started without a sync, as when nobody is signed in
+    // started without the undo, which the app never does
     let replaced = (0..SLOTS)
         .find(|at| {
             let slot = slot_folder(&machine).join(format!("{at}.sav"));
@@ -469,18 +471,21 @@ fn what_the_game_wrote_after_a_killed_restore_stays() {
     expected.insert(format!("users/steamuser/{name}"), "played since".into());
 
     let phone = Phone::at(machine, &account.root, &account.token, &game);
-    connection.lose();
-    assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+    let signed_out = Request {
+        step: Step::BeforeGame,
+        access_token: String::new(),
+        ..phone.request.clone()
+    };
+    assert_eq!(phone.saves.sync(&signed_out), failed(UNSUPPORTED));
     assert_eq!(phone.machine.files(), expected);
-    connection.restore();
-    assert_eq!(phone.sync(Step::BeforeGame), done("conflict", "conflict"));
+    assert_conflict(phone.sync(Step::BeforeGame));
     assert_eq!(phone.machine.files(), expected);
 }
 
 #[test]
 #[ignore = "needs a server: test.sh"]
 fn a_restore_killed_after_its_last_file_stays() {
-    let connection = Connection::start();
+    Connection::start();
     let (account, game) = (Account::new("cleanup"), Game::new(&RULES));
     let machine = killed_halfway(&account, &game);
     // as if it had gone on, and was killed while removing the old files
@@ -499,10 +504,13 @@ fn a_restore_killed_after_its_last_file_stays() {
     }
 
     let phone = Phone::at(machine, &account.root, &account.token, &game);
-    connection.lose();
-    assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+    let no_server = Request {
+        step: Step::BeforeGame,
+        server: String::new(),
+        ..phone.request.clone()
+    };
+    assert_eq!(phone.saves.sync(&no_server), failed(UNSUPPORTED));
     assert_eq!(phone.machine.files(), slots("new"));
-    connection.restore();
     assert_eq!(phone.sync(Step::BeforeGame).state, Some("synced"));
     assert_eq!(phone.machine.files(), slots("new"));
 }

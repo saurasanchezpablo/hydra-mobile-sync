@@ -4,8 +4,9 @@
 //! Where a game keeps its saves, what a snapshot holds and how two sides are merged is the desktop
 //! launcher's own code (`desktop/`), so both read and write the same snapshots. This crate gives it
 //! what it gets from the launcher on a PC, and adds what the phone needs: the access token never
-//! reaches the disk, nothing outside the game's own folders is touched, and a restore cut short is
-//! undone before the next sync.
+//! reaches the disk, nothing outside the game's own folders is touched, a restore cut short is
+//! undone before the next sync, and a save missing on one side only counts as deleted when it's
+//! sure that it was.
 
 mod jni_bridge;
 
@@ -32,7 +33,7 @@ use sha2::{Digest, Sha256};
 
 /// The server can't be reached. The phone's saves stay as they are.
 pub const OFFLINE: &str = "offline";
-/// The server doesn't store this game's saves.
+/// There is no server or nobody is signed in, or the server doesn't store this game's saves.
 pub const UNSUPPORTED: &str = "unsupported";
 /// The game hasn't been started yet, so it has no Windows folders to put saves in.
 pub const NO_PREFIX: &str = "no_prefix";
@@ -63,6 +64,7 @@ pub enum Step {
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     pub step: Step,
+    /// Without a server or a token (both empty then), only a restore cut short is undone.
     pub server: String,
     pub access_token: String,
     pub shop: String,
@@ -78,10 +80,14 @@ pub struct Request {
 /// `action` and `state` are the desktop's words for what happened and how both sides stand now;
 /// with an `error` nothing is known to have changed.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Reply {
     pub action: Option<&'static str>,
     pub state: Option<&'static str>,
     pub error: Option<String>,
+    /// In a conflict, when each side's save last changed.
+    pub phone_changed_at: Option<String>,
+    pub server_changed_at: Option<String>,
 }
 
 pub struct Saves {
@@ -129,18 +135,24 @@ impl Saves {
         let result = self.run(request, &game, started_in_step);
         self.ctx.api.clear_session();
         match result {
-            Ok(result) => {
+            Ok((analysis, result)) => {
+                let conflict = result.action == SyncAction::Conflict;
                 // when the desktop, too, lets a game upload afterwards
                 if matches!(request.step, Step::BeforeGame)
-                    && result.action != SyncAction::Conflict
+                    && !conflict
                     && result.final_state != CloudSaveState::Partial
                 {
                     in_step.insert(game);
                 }
+                let files = analysis.local.source_files.into_iter();
+                let on_phone = files.map(|file| file.last_modified_at).max();
+                let on_server = analysis.active_remote_snapshot.map(|save| save.updated_at);
                 Reply {
                     action: Some(result.action.as_str()),
                     state: Some(result.final_state.as_str()),
                     error: None,
+                    phone_changed_at: on_phone.filter(|_| conflict),
+                    server_changed_at: on_server.filter(|_| conflict),
                 }
             }
             Err(error) => Reply {
@@ -150,9 +162,14 @@ impl Saves {
         }
     }
 
-    fn run(&self, request: &Request, game: &GameId, started_in_step: bool) -> Result<SyncResult> {
+    fn run(
+        &self,
+        request: &Request,
+        game: &GameId,
+        started_in_step: bool,
+    ) -> Result<(Analysis, SyncResult)> {
         let ctx = &self.ctx;
-        // before anything that needs a connection: the game starts without one too
+        // before anything that needs a server or a connection: the game starts without them too
         self.undo_unfinished_restore(game)?;
         self.connect(request)?;
         if !hydra_core::self_hosted::cloud_saves::supports_v2(&game.shop, false) {
@@ -178,7 +195,7 @@ impl Saves {
         ctx.db.put_in(REPLACING, &game.level_key(), &replacing)?;
         let result = self.sync_step(game, request.step).map_err(offline_or);
         self.undo_unfinished_restore(game)?;
-        result
+        Ok((analysis, result?))
     }
 
     fn analyze(&self, game: &GameId) -> Result<Analysis> {
@@ -237,6 +254,9 @@ impl Saves {
 
     /// Points the engine at the server, as the account the token belongs to.
     fn connect(&self, request: &Request) -> Result<()> {
+        if request.server.is_empty() || request.access_token.is_empty() {
+            return Err(Error::new(UNSUPPORTED));
+        }
         let ctx = &self.ctx;
         self_hosted::set_url(&ctx.db, Some(&request.server)).map_err(Error::new)?;
         if !reachable() {
@@ -347,10 +367,15 @@ impl Saves {
 }
 
 /// Whether the server's save goes on from the last sync. On one server a game's save keeps its id
-/// and its version only goes up. A new or emptied server has none or another one, and an old
-/// backup of it an earlier version.
+/// and its version only goes up. A new or emptied server has none or another one. An old backup of
+/// it has an earlier version, or the same one with other content once a PC has uploaded to it; when
+/// PCs have taken it past the last sync's version, nothing tells it apart anymore.
 fn still_has(save: Option<&RemoteSnapshotSummary>, last: &SyncAnchor) -> bool {
-    save.is_some_and(|save| save.id == last.base_snapshot_id && save.version >= last.base_version)
+    save.is_some_and(|save| {
+        let same =
+            save.version == last.base_version && save.aggregate_hash == last.base_aggregate_hash;
+        save.id == last.base_snapshot_id && (same || save.version > last.base_version)
+    })
 }
 
 fn sha256(file: &Path) -> io::Result<String> {
@@ -406,21 +431,23 @@ mod tests {
 
     #[test]
     fn only_a_save_that_goes_on_from_the_last_sync_counts() {
-        let last = anchors::new_anchor("pc", "a", 5, "", Vec::new(), Vec::new());
-        let save = |id: &str, version| RemoteSnapshotSummary {
+        let last = anchors::new_anchor("pc", "a", 5, "five", Vec::new(), Vec::new());
+        let save = |id: &str, version, content: &str| RemoteSnapshotSummary {
             id: id.into(),
             version,
             created_at: String::new(),
             updated_at: String::new(),
             file_count: 0,
             total_size_bytes: 0,
-            aggregate_hash: String::new(),
+            aggregate_hash: content.into(),
         };
-        assert!(still_has(Some(&save("a", 5)), &last));
-        assert!(still_has(Some(&save("a", 6)), &last));
-        // an old backup, another server, an empty one
-        assert!(!still_has(Some(&save("a", 4)), &last));
-        assert!(!still_has(Some(&save("b", 5)), &last));
+        assert!(still_has(Some(&save("a", 5, "five")), &last));
+        assert!(still_has(Some(&save("a", 6, "six")), &last));
+        // an old backup, also after a PC has uploaded to it
+        assert!(!still_has(Some(&save("a", 4, "four")), &last));
+        assert!(!still_has(Some(&save("a", 5, "another five")), &last));
+        // another server, an empty one
+        assert!(!still_has(Some(&save("b", 5, "five")), &last));
         assert!(!still_has(None, &last));
     }
 }

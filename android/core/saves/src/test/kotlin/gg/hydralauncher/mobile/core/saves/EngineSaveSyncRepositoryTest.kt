@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.saves
 
 import gg.hydralauncher.mobile.core.data.repository.SelfHostedRepository
 import gg.hydralauncher.mobile.core.model.SaveSyncGame
+import gg.hydralauncher.mobile.core.model.SaveSyncReport
 import gg.hydralauncher.mobile.core.model.SaveSyncResult
 import gg.hydralauncher.mobile.core.model.SaveSyncStep
 import gg.hydralauncher.mobile.core.model.SelfHostedServerStatus
@@ -29,10 +30,13 @@ class EngineSaveSyncRepositoryTest {
     private var server: String? = "https://saves.example.org/"
     private var token: String? = "the-token"
     private var supported = true
+    private var usedBefore = false
     private var answer: () -> String = { reply(state = "synced") }
     private val requests = mutableListOf<JsonObject>()
 
-    private suspend fun sync(step: SaveSyncStep = SaveSyncStep.BothWays): SaveSyncResult {
+    private suspend fun sync(step: SaveSyncStep = SaveSyncStep.BothWays): SaveSyncResult = report(step).result
+
+    private suspend fun report(step: SaveSyncStep): SaveSyncReport {
         val selfHosted = object : SelfHostedRepository {
             override val status = MutableStateFlow(SelfHostedServerStatus(server))
             override suspend fun setUrl(url: String) = error("not used")
@@ -42,15 +46,16 @@ class EngineSaveSyncRepositoryTest {
             override fun accessToken() = token
             override fun refreshAfterRejection(rejected: String) = error("not used")
         }
-        return EngineSaveSyncRepository(selfHosted, tokens, supported) { request ->
+        return EngineSaveSyncRepository(selfHosted, tokens, supported, { usedBefore }) { request ->
             requests += Json.parseToJsonElement(request).jsonObject
             answer()
         }.sync(game, step)
     }
 
-    private fun reply(state: String? = null, error: String? = null): String {
+    private fun reply(state: String? = null, error: String? = null, phone: String? = null, server: String? = null): String {
         fun text(value: String?) = value?.let { "\"$it\"" }
-        return """{"action":${text(state?.let { "none" })},"state":${text(state)},"error":${text(error)}}"""
+        return """{"action":${text(state?.let { "none" })},"state":${text(state)},"error":${text(error)},
+            "phoneChangedAt":${text(phone)},"serverChangedAt":${text(server)}}"""
     }
 
     @Test
@@ -111,6 +116,12 @@ class EngineSaveSyncRepositoryTest {
     }
 
     @Test
+    fun `a conflict says when each side changed`() = runTest {
+        answer = { reply(state = "conflict", phone = "1970-01-01T00:00:01.500Z", server = "some day") }
+        assertEquals(SaveSyncReport(SaveSyncResult.Conflict, phoneChangedAt = 1500), report(SaveSyncStep.BothWays))
+    }
+
+    @Test
     fun `an answer that makes no sense or an engine that breaks is a failed sync`() = runTest {
         val broken = listOf<() -> String>(
             { throw RuntimeException("it broke") },
@@ -137,5 +148,18 @@ class EngineSaveSyncRepositoryTest {
         supported = false
         assertEquals(SaveSyncResult.Unavailable, sync())
         assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun `an engine used before is asked without a server or an account, to undo what was cut short`() = runTest {
+        usedBefore = true
+        answer = { reply(error = "unsupported") }
+        server = null
+        assertEquals(SaveSyncResult.Unavailable, sync(SaveSyncStep.BeforeGame))
+        server = "https://saves.example.org/"
+        token = null
+        assertEquals(SaveSyncResult.Unavailable, sync(SaveSyncStep.BeforeGame))
+        assertEquals(listOf("", ""), requests.map { it.getValue("accessToken").jsonPrimitive.content })
+        assertEquals("", requests.first().getValue("server").jsonPrimitive.content)
     }
 }

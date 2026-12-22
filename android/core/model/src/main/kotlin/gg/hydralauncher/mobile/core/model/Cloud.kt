@@ -98,13 +98,19 @@ data class SaveSyncGame(
 enum class SaveSyncStep {
     /** Brings the server's save over; never uploads. */
     BeforeGame,
-    /** A save missing on the phone only counts as deleted in the game right after a [BeforeGame] that went well; otherwise it comes back. */
+    /**
+     * A save missing on the phone only counts as deleted in the game right after a [BeforeGame]
+     * that went well; otherwise it comes back.
+     */
     BothWays,
     /** Ends a conflict with the phone's save. */
     KeepPhone,
     /** Ends a conflict with the server's save. */
     KeepServer,
 }
+
+/** What a sync ended with. In a [SaveSyncResult.Conflict] it says when each side's save last changed. */
+data class SaveSyncReport(val result: SaveSyncResult, val phoneChangedAt: Long? = null, val serverChangedAt: Long? = null)
 
 /** How the two sides stand after a sync. Whatever went wrong, the phone still has a whole save. */
 enum class SaveSyncResult {

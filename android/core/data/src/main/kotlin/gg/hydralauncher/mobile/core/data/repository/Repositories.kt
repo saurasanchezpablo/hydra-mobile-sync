@@ -76,7 +76,7 @@ import gg.hydralauncher.mobile.core.model.ReviewReportReason
 import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.ReviewSort
 import gg.hydralauncher.mobile.core.model.SaveSyncGame
-import gg.hydralauncher.mobile.core.model.SaveSyncResult
+import gg.hydralauncher.mobile.core.model.SaveSyncReport
 import gg.hydralauncher.mobile.core.model.SaveSyncStep
 import gg.hydralauncher.mobile.core.model.Screenshot
 import gg.hydralauncher.mobile.core.model.ScreenshotBulkDeleteResult
@@ -455,8 +455,11 @@ interface SaveSyncRepository {
     /** False on phones the save engine can't run on. */
     val supported: Boolean
 
-    /** Only while the game isn't running: it would write to the same files. */
-    suspend fun sync(game: SaveSyncGame, step: SaveSyncStep): SaveSyncResult
+    /**
+     * Only while the game isn't running: it would write to the same files. [SaveSyncStep.BeforeGame]
+     * comes before every start, also without a server: it first undoes a sync that was cut short.
+     */
+    suspend fun sync(game: SaveSyncGame, step: SaveSyncStep): SaveSyncReport
 }
 
 interface CloudRepository {

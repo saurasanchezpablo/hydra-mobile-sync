@@ -8,10 +8,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.repository.SaveSyncRepository
 import gg.hydralauncher.mobile.core.data.repository.SelfHostedRepository
 import gg.hydralauncher.mobile.core.model.SaveSyncGame
+import gg.hydralauncher.mobile.core.model.SaveSyncReport
 import gg.hydralauncher.mobile.core.model.SaveSyncResult
 import gg.hydralauncher.mobile.core.model.SaveSyncStep
 import gg.hydralauncher.mobile.core.network.auth.AuthTokenSource
 import java.io.File
+import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,7 @@ internal class EngineSaveSyncRepository(
     private val selfHosted: SelfHostedRepository,
     private val tokens: AuthTokenSource,
     override val supported: Boolean,
+    private val usedBefore: () -> Boolean,
     private val engine: (String) -> String,
 ) : SaveSyncRepository {
 
@@ -33,13 +36,15 @@ internal class EngineSaveSyncRepository(
         selfHosted = selfHosted,
         tokens = tokens,
         supported = Process.is64Bit() && "arm64-v8a" in Build.SUPPORTED_64_BIT_ABIS,
+        usedBefore = { dataFolder(context).exists() },
         engine = nativeEngine(context),
     )
 
-    override suspend fun sync(game: SaveSyncGame, step: SaveSyncStep): SaveSyncResult = withContext(Dispatchers.IO) {
-        val server = selfHosted.status.value.url
-        if (!supported || server == null) return@withContext SaveSyncResult.Unavailable
-        val token = tokens.accessToken() ?: return@withContext SaveSyncResult.Unavailable
+    override suspend fun sync(game: SaveSyncGame, step: SaveSyncStep): SaveSyncReport = withContext(Dispatchers.IO) {
+        val server = selfHosted.status.value.url.orEmpty()
+        val token = if (server.isEmpty()) "" else tokens.accessToken().orEmpty()
+        // Without them the engine only undoes a restore that was cut short.
+        if (!supported || (token.isEmpty() && !usedBefore())) return@withContext SaveSyncReport(SaveSyncResult.Unavailable)
         val request = SyncRequest(
             step = when (step) {
                 SaveSyncStep.BeforeGame -> "beforeGame"
@@ -57,7 +62,7 @@ internal class EngineSaveSyncRepository(
             prefix = game.prefix,
         )
         try {
-            json.decodeFromString<SyncReply>(engine(json.encodeToString(request))).result()
+            json.decodeFromString<SyncReply>(engine(json.encodeToString(request))).report()
         } catch (error: RuntimeException) {
             engineFailed(error)
         } catch (error: LinkageError) {
@@ -66,9 +71,9 @@ internal class EngineSaveSyncRepository(
         }
     }
 
-    private fun engineFailed(error: Throwable): SaveSyncResult {
+    private fun engineFailed(error: Throwable): SaveSyncReport {
         Log.w(TAG, "The save engine failed", error)
-        return SaveSyncResult.Failed
+        return SaveSyncReport(SaveSyncResult.Failed)
     }
 }
 
@@ -88,7 +93,17 @@ internal class SyncRequest(
 
 /** As in `rust/src/lib.rs`. */
 @Serializable
-internal class SyncReply(val action: String?, val state: String?, val error: String?)
+internal class SyncReply(
+    val action: String?,
+    val state: String?,
+    val error: String?,
+    val phoneChangedAt: String?,
+    val serverChangedAt: String?,
+)
+
+private fun SyncReply.report() = SaveSyncReport(result(), phoneChangedAt?.let(::millis), serverChangedAt?.let(::millis))
+
+private fun millis(date: String): Long? = runCatching { Instant.parse(date).toEpochMilli() }.getOrNull()
 
 private fun SyncReply.result(): SaveSyncResult = when (error) {
     null -> when (state) {
@@ -110,10 +125,13 @@ private fun SyncReply.result(): SaveSyncResult = when (error) {
     }
 }
 
+/** Made by the first sync. */
+private fun dataFolder(context: Context) = File(context.filesDir, "saves")
+
 /** Opened with the first sync. If that fails the next one tries again, unless the library itself didn't load. */
 private fun nativeEngine(context: Context): (String) -> String {
     val opened by lazy {
-        val data = File(context.filesDir, "saves").apply { mkdirs() }
+        val data = dataFolder(context).apply { mkdirs() }
         val cache = File(context.cacheDir, "saves").apply { mkdirs() }
         SaveEngine.also { it.open(context, data.path, cache.path) }
     }

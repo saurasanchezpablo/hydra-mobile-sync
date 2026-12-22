@@ -354,8 +354,18 @@ pub fn done(action: &'static str, state: &'static str) -> Reply {
     Reply {
         action: Some(action),
         state: Some(state),
-        error: None,
+        ..Reply::default()
     }
+}
+
+/// Nothing was done, and the reply says when each side last changed.
+pub fn assert_conflict(reply: Reply) {
+    let dates = [&reply.phone_changed_at, &reply.server_changed_at];
+    assert!(dates.iter().all(|date| date.is_some()), "{reply:?}");
+    assert_eq!(
+        (reply.action, reply.state),
+        (Some("conflict"), Some("conflict"))
+    );
 }
 
 pub fn failed(error: &str) -> Reply {
