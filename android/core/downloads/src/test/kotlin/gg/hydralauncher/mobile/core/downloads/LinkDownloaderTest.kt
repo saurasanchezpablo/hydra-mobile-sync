@@ -161,7 +161,8 @@ class LinkDownloaderTest {
             assertDownloaded()
             assertEquals(listOf(400_000 - 65_536, 0), starts())
         }
-        // or it's gotten smaller than what's here
+        // or it's gotten smaller than what's here, and the old size says nothing of the new file
+        twist = { _, answer -> answer.withoutLength() }
         state.writeText("""{"files":{"$LINK":{"path":"game.zip","size":2000000,"done":1500000}}}""")
         File(folder, "game.zip").writeBytes(ByteArray(1_500_000))
         download(file()).toList()
@@ -231,6 +232,38 @@ class LinkDownloaderTest {
         var asked = 0
         assertEquals(DownloadFailure.Connection, problem { asked++; throw IOException("no network") }.failure)
         assertEquals(11, asked)
+    }
+
+    /** Only the closed connection says where such an answer ends. */
+    private fun MockResponse.Builder.withoutLength() = removeHeader("Content-Length").onResponseEnd(SocketEffect.CloseSocket())
+
+    @Test
+    fun aFileCutOffWithoutALengthIsntFinished() = test {
+        var asked = 0
+        twist = { _, answer ->
+            if (++asked == 1) answer.body(Buffer().write(content, 0, 400_000)) else answer.setHeader("Content-Range", "bytes 334464-999999/*")
+            answer.withoutLength()
+        }
+        download(LinkSource { listOf(RemoteFile("game.zip", 1_000_000) { address("/game.zip") }) }).toList()
+        assertDownloaded()
+        assertEquals(listOf(0, 334_464), starts())
+    }
+
+    @Test
+    fun aLengthTheServerGaveOnceStillCounts() = test {
+        var asked = 0
+        // the hoster doesn't know the size, and the server can't continue
+        twist = { _, answer ->
+            answer.code(200).removeHeader("Content-Range")
+            when (++asked) {
+                1 -> answer.body(Buffer().write(content)).onResponseBody(SocketEffect.CloseSocket())
+                2 -> answer.body(Buffer().write(content, 0, 400_000)).withoutLength()
+                else -> answer.body(Buffer().write(content))
+            }
+        }
+        download(file()).toList()
+        assertDownloaded()
+        assertEquals(3, asked)
     }
 
     @Test

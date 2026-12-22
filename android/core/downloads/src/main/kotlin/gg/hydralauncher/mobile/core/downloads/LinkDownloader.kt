@@ -173,10 +173,11 @@ internal class LinkDownloader(
                 // a server that can't continue sends the whole file again
                 val continues = response.code == 206
                 if (continues) {
-                    val isSame = response.startsAt(from) && (saved.size == null || size == saved.size) && body.repeats(file, from, done)
+                    val isSame = response.startsAt(from) && (size == null || saved.size == null || size == saved.size) && body.repeats(file, from, done)
                     if (!isSame) startOver(item)
                 }
-                files[item.key] = saved.copy(size = size, done = if (continues) done else 0)
+                // without a length, a file that's cut off looks like a whole one: go by what was said before
+                files[item.key] = saved.copy(size = size ?: saved.size ?: item.file.size, done = if (continues) done else 0)
                 requireSpace()
                 write(item, body, file)
             }
@@ -184,7 +185,7 @@ internal class LinkDownloader(
 
         /** What's there isn't what the server has. */
         private fun startOver(item: Wanted): Nothing {
-            files[item.key]?.let { files[item.key] = it.copy(done = 0, complete = false) }
+            files[item.key]?.let { files[item.key] = it.copy(size = null, done = 0, complete = false) }
             throw IOException("The file has changed")
         }
 
