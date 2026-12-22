@@ -220,6 +220,7 @@ internal class DownloadQueue(
     private suspend fun deleteFiles(record: DownloadRecord) {
         activity.first { it?.id != record.id }
         deleteTree(File(root, record.folder))
+        deleteTree(unpackFolder(record.id))
         torrentState(record.id).delete()
         change { queue -> queue.copy(downloads = queue.downloads.filterNot { it.id == record.id }) }
     }
@@ -281,8 +282,8 @@ internal class DownloadQueue(
     private suspend fun unpack(record: DownloadRecord) {
         activity.value = Activity(record.id, Status.Unpacking)
         val folder = File(root, record.folder)
-        val unfinished = File(folder, ".unpacking")
-        val unpacked = File(folder, ".unpacked")
+        val unfinished = File(unpackFolder(record.id), "unfinished")
+        val unpacked = File(unpackFolder(record.id), "unpacked")
         // the last process stopped after unpacking an archive, before its files were in place
         if (unpacked.isDirectory) moveInto(unpacked, folder)
         repeat(UNPACK_PASSES) {
@@ -298,7 +299,7 @@ internal class DownloadQueue(
                         activity.value = Activity(record.id, Status.Unpacking, (index + percent / 100f) / archives.size)
                     }
                 } catch (error: IOException) {
-                    deleteTree(unfinished)
+                    deleteTree(unpackFolder(record.id))
                     throw error
                 }
                 if (!unfinished.renameTo(unpacked)) throw DownloadProblem(DownloadFailure.Storage)
@@ -306,11 +307,15 @@ internal class DownloadQueue(
                 moveInto(unpacked, folder)
             }
         }
+        deleteTree(unpackFolder(record.id))
         torrentState(record.id).delete()
         change(record.id) { it.copy(step = Step.Done) }
     }
 
     private fun torrentState(id: String) = File(stateFolder, "$id.torrent")
+
+    /** Next to the games, not in one: an archive can hold a file of any name. */
+    private fun unpackFolder(id: String) = File(root, ".$id")
 
     private fun freeFolder(title: String, queue: SavedQueue): String {
         val name = safeName(title) ?: "Game"

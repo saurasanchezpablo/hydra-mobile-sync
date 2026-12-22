@@ -18,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -193,7 +194,7 @@ class DownloadQueueTest {
         first.launchRun()
         first.await("a", Status.Downloading)
         // the state on disk is written right after the change shows
-        while (!File(base, "state/queue.json").readText().contains("\"doneBytes\":1")) kotlinx.coroutines.delay(10)
+        while (!File(base, "state/queue.json").readText().contains("\"doneBytes\":1")) delay(10)
         scopes.last().coroutineContext[Job]!!.cancelAndJoin()
 
         val second = queue()
@@ -253,6 +254,20 @@ class DownloadQueueTest {
         queue.await("a", Status.Completed)
         // an archive in a subfolder is the game's own
         assertEquals(setOf("bin/game.exe", "inner.txt", "evil", "readme.txt", "extras/art.zip"), files("a"))
+        assertEquals(setOf("a"), root.list()!!.toSet())
+    }
+
+    @Test
+    fun anArchiveCanHoldAnyName() = test {
+        torrents.contents = mapOf("Game/game.zip" to "1")
+        torrents.finish.value = setOf(magnet("a"))
+        val names = setOf(".unpacked", ".unpacking", "unpacked", "zlast")
+        archives = mapOf("game.zip" to names.map { entry(it) })
+        val queue = queue()
+        queue.add("a")
+        queue.launchRun().join()
+        queue.await("a", Status.Completed)
+        assertEquals(names, files("a"))
         assertEquals(setOf("a"), root.list()!!.toSet())
     }
 
