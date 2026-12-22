@@ -162,6 +162,12 @@ class DebridSourcesTest {
         assertEquals("added once", 1, calls.count { it == "POST /transfer/create" })
         answers["GET /transfer/list"] = transfer("error")
         assertEquals(DownloadFailure.LinkDead, source.failure())
+        // trying again gives it another go, once
+        answers["POST /transfer/create"] = 200 to """{"status":"success","id":"y","name":"Game","type":"torrent"}"""
+        assertNull(source.progress())
+        assertEquals(2, calls.count { it == "POST /transfer/create" })
+        assertEquals(DownloadFailure.LinkDead, source.failure())
+        assertEquals(2, calls.count { it == "POST /transfer/create" })
 
         fun content(server: Int) = 200 to """{"status":"success","content":[{"path":"Game/a.rar","size":10,"link":"https://$server.example/a"},{"path":"Game/b.rar","size":20,"link":"https://$server.example/b"}]}"""
         answers["POST /transfer/directdl"] = content(1)

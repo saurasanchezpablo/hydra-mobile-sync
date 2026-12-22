@@ -90,13 +90,15 @@ data class PremiumizeReplyDto(
     @SerialName("premium_until") val premiumUntil: Double? = null,
     val content: List<PremiumizeFileDto> = emptyList(),
     val transfers: List<PremiumizeTransferDto> = emptyList(),
+    /** Of the transfer that was just added. */
+    val id: String = "",
 )
 
 @Serializable
 data class PremiumizeFileDto(val path: String = "", val size: Long = 0, val link: String? = null)
 
 @Serializable
-data class PremiumizeTransferDto(val src: String? = null, val status: String = "", val progress: Float? = null)
+data class PremiumizeTransferDto(val id: String = "", val src: String? = null, val status: String = "", val progress: Float? = null)
 
 @Serializable
 data class TorBoxReplyDto(val success: Boolean = false, val error: String? = null, val data: JsonElement? = null)

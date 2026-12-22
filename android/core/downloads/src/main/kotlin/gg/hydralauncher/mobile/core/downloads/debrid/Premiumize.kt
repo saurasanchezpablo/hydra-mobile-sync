@@ -12,9 +12,13 @@ import gg.hydralauncher.mobile.core.network.debrid.DebridException
 import gg.hydralauncher.mobile.core.network.debrid.PremiumizeApi
 import gg.hydralauncher.mobile.core.network.debrid.premiumize
 import gg.hydralauncher.mobile.core.network.model.PremiumizeFileDto
+import java.util.concurrent.ConcurrentHashMap
 
 /** Opens torrents once Premiumize has them. */
 internal class Premiumize(private val api: PremiumizeApi, private val token: suspend () -> String) : LinkSource {
+
+    /** The transfers it was asked for, by hash. */
+    private val added = ConcurrentHashMap<String, String>()
 
     override suspend fun files(link: String): List<RemoteFile> {
         val files = try {
@@ -40,9 +44,15 @@ internal class Premiumize(private val api: PremiumizeApi, private val token: sus
     /** Has Premiumize get the torrent, if it isn't at it already, and says how that's going. */
     private suspend fun fetch(magnet: String): Exception {
         val hash = infoHash(magnet) ?: return DownloadProblem(DownloadFailure.LinkDead)
-        val transfer = premiumize { api.transfers(token()) }.transfers.firstOrNull { hash in it.src?.lowercase().orEmpty() }
-        if (transfer == null) premiumize { api.addMagnet(token(), magnet) }
-        return if (transfer?.status in Failed) DownloadProblem(DownloadFailure.LinkDead) else NotReady(transfer?.progress)
+        val (failed, going) = premiumize { api.transfers(token()) }.transfers
+            .filter { hash in it.src?.lowercase().orEmpty() }
+            .partition { it.status in Failed }
+        going.firstOrNull()?.let { return NotReady(it.progress) }
+        // one that failed before gets another go, but not the one that was just asked for
+        val last = added.remove(hash)
+        if (failed.any { it.id == last }) return DownloadProblem(DownloadFailure.LinkDead)
+        added[hash] = premiumize { api.addMagnet(token(), magnet) }.id
+        return NotReady()
     }
 
     private companion object {
