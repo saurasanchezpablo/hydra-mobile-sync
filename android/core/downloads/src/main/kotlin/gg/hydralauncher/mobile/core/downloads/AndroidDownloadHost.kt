@@ -1,6 +1,5 @@
 package gg.hydralauncher.mobile.core.downloads
 
-import android.app.Notification
 import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ComponentName
@@ -14,8 +13,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.model.GameDownload
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /**
@@ -29,8 +30,11 @@ internal class AndroidDownloadHost @Inject constructor(
     private val notifications: DownloadNotifications,
 ) : DownloadHost {
 
-    /** A service of this process is running the queue. Main thread only, like everything that reads it. */
-    private var serving = false
+    /** The latest [serve]; one that Android stopped can still be closing its connections. Main thread only. */
+    private var service: Job? = null
+
+    /** A service of this process is running the queue. */
+    val serving: Boolean get() = service != null
 
     override fun start(mobileData: Boolean, networksChanged: Boolean) = ContextCompat.getMainExecutor(context).execute {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -62,18 +66,19 @@ internal class AndroidDownloadHost @Inject constructor(
      * Runs [queue] until it has nothing left, then calls [done]. On the main thread, so that a
      * download added at the last moment either finds the queue still going or starts a new service.
      */
-    suspend fun serve(queue: DownloadQueue, show: (Notification) -> Unit, done: () -> Unit) = coroutineScope {
-        serving = true
+    suspend fun serve(queue: DownloadQueue, show: (List<GameDownload>) -> Unit, done: () -> Unit) = coroutineScope {
+        val self = coroutineContext.job
+        service = self
         val updates = launch {
             queue.downloads.collect {
-                show(notifications.progress(it))
+                show(it)
                 delay(UPDATE_MS)
             }
         }
         try {
             while (queue.hasWork) queue.run()
         } finally {
-            serving = false
+            if (service === self) service = null
         }
         done()
         updates.cancel()

@@ -1,11 +1,11 @@
 package gg.hydralauncher.mobile.core.downloads
 
-import android.app.Notification
 import android.app.job.JobParameters
 import android.app.job.JobService
 import android.os.Build
 import androidx.annotation.RequiresApi
 import dagger.hilt.android.AndroidEntryPoint
+import gg.hydralauncher.mobile.core.model.GameDownload
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,10 +24,10 @@ internal class DownloadJobService : JobService() {
     private var work: Job? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
-        fun show(notification: Notification) =
-            setNotification(params, DownloadNotifications.PROGRESS_ID, notification, JOB_END_NOTIFICATION_POLICY_REMOVE)
+        fun show(downloads: List<GameDownload>) =
+            setNotification(params, DownloadNotifications.PROGRESS_ID, notifications.progress(downloads), JOB_END_NOTIFICATION_POLICY_REMOVE)
         // Android wants one right away
-        show(notifications.progress(queue.downloads.value))
+        show(queue.downloads.value)
         work = CoroutineScope(Dispatchers.Main.immediate).launch {
             host.serve(queue, ::show) { jobFinished(params, false) }
         }
