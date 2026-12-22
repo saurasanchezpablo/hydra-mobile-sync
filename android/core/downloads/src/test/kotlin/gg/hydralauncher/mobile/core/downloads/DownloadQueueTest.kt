@@ -481,6 +481,25 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun aBrokenArchiveCanComeFromAnotherHoster() = test {
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = MockResponse.Builder().body("archive").build()
+            }
+            server.start()
+            sources[Downloader.Gofile] = LinkSource { listOf(RemoteFile("bad.zip", 7) { FileAddress(server.url("/f")) }) }
+            val queue = queue()
+            queue.addLink("a", Downloader.Gofile)
+            queue.launchRun().join()
+            assertEquals(DownloadFailure.BadArchive, queue.await("a", Status.Failed).failure)
+            assertEquals(StartDownloadResult.AlreadyAdded, queue.addLink("a", Downloader.Gofile))
+            assertEquals(setOf("bad.zip"), files("a"))
+            assertEquals(StartDownloadResult.Started, queue.addLink("a", Downloader.PixelDrain))
+            assertEquals(Downloader.PixelDrain, queue.downloads.first { all -> all.any { it.downloader == Downloader.PixelDrain } }.single().downloader)
+        }
+    }
+
+    @Test
     fun aHosterThatFailsInAnUnknownWayIsntCalledATorrent() = test {
         sources[Downloader.Gofile] = LinkSource { error("Something new") }
         val queue = queue()

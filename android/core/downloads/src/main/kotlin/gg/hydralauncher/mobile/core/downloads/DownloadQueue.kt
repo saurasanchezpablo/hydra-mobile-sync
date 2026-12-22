@@ -185,7 +185,9 @@ internal class DownloadQueue(
             }
             val replaceable = same.filter {
                 val isAnotherWay = it.downloader != way.downloader || it.links.map(::linkId) != linkIds
-                it.failure != null && it.step == Step.Download && isAnotherWay
+                // the rest of what can go wrong while unpacking leaves a good archive
+                val isWorthless = it.failure == DownloadFailure.BadArchive || (it.failure != null && it.step == Step.Download)
+                isWorthless && isAnotherWay
             }
             if (same.size > replaceable.size) return@withLock StartDownloadResult.AlreadyAdded
             root.mkdirs()
