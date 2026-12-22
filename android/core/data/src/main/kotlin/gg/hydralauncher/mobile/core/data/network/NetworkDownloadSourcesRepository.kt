@@ -67,6 +67,7 @@ internal class NetworkDownloadSourcesRepository(
         val name: String,
         /** Hydra's id; null until Hydra has registered the source. */
         val id: String? = null,
+        /** What Hydra says of it; null until it has been asked. */
         val status: String? = null,
         val downloadCount: Int = 0,
         val addedAt: Long = 0,
@@ -98,11 +99,16 @@ internal class NetworkDownloadSourcesRepository(
         val synced = attemptResult { sync() }.isSuccess
         register()
         val ids = current().mapNotNull { it.id }
-        if (ids.isEmpty()) return synced
-        val details = attempt { api.downloadSources(DownloadSourceIdsDto(ids)) } ?: return false
-        val byId = details.associateBy { it.id }
-        save(current().map { source -> byId[source.id]?.let(source::with) ?: source })
-        synced
+        val details = if (ids.isEmpty()) emptyList() else attempt { api.downloadSources(DownloadSourceIdsDto(ids)) }
+        val byId = details.orEmpty().associateBy { it.id }
+        save(
+            current().map { source ->
+                val known = byId[source.id]?.let(source::with) ?: source
+                // asked, and still no answer: nothing is being matched
+                if (known.status == null) known.copy(status = UNREADABLE) else known
+            },
+        )
+        synced && details != null
     }
 
     override suspend fun add(url: String): AddSourceResult {
@@ -201,6 +207,8 @@ internal class NetworkDownloadSourcesRepository(
     }
 }
 
+private const val UNREADABLE = "FAILED"
+
 private typealias Saved = NetworkDownloadSourcesRepository.SavedSource
 
 /** What [userId] may see (null: signed out): their own sources, and the ones only on this device. */
@@ -219,8 +227,8 @@ private fun Saved.toModel() = DownloadSource(
     name = name,
     status = when (status) {
         "MATCHED" -> DownloadSource.Status.Ready
-        "FAILED", "DEAD" -> DownloadSource.Status.Failed
-        else -> DownloadSource.Status.Matching
+        null, "PENDING_MATCHING", "MATCHING" -> DownloadSource.Status.Matching
+        else -> DownloadSource.Status.Failed
     },
     downloadCount = downloadCount,
 )

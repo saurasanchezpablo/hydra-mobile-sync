@@ -15,6 +15,7 @@ import gg.hydralauncher.mobile.feature.downloads.navigation.DownloadOptionsRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -72,13 +73,14 @@ class DownloadSourcesViewModel @Inject constructor(private val repository: Downl
 
     init {
         refresh()
-        // Hydra takes a while to match a new source's downloads to games
-        viewModelScope.launch {
-            sources.map { list -> list.any { it.status == DownloadSource.Status.Matching } }.distinctUntilChanged().collectLatest { matching ->
-                while (matching) {
-                    delay(MATCHING_POLL)
-                    repository.refresh()
-                }
+    }
+
+    /** Hydra takes a while to match a new source's downloads to games. For as long as the screen shows. */
+    fun followMatching(): Job = viewModelScope.launch {
+        sources.map { list -> list.any { it.status == DownloadSource.Status.Matching } }.distinctUntilChanged().collectLatest { matching ->
+            while (matching) {
+                delay(MATCHING_POLL)
+                repository.refresh()
             }
         }
     }

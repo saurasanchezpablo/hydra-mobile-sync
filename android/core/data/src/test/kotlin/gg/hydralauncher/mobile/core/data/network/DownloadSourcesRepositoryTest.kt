@@ -70,10 +70,10 @@ class DownloadSourcesRepositoryTest {
                         if (listFails) error(503) else if (listed.remove(request.url.queryParameter("url"))) error(204) else error(404)
                     "POST /download-sources" -> {
                         val url = Url.find(body)!!.value
-                        if ("broken" in url) error(400) else json("""{"id":"${officialId(url)}","url":"$url","name":"Name of $url","status":"PENDING_MATCHING"}""")
+                        if ("broken" in url) error(400) else json("""{"id":"${officialId(url)}","url":"$url","name":"Name of $url","status":${if (url == UNKNOWN) null else "\"PENDING_MATCHING\""}}""")
                     }
                     "POST /download-sources/sync" -> json(
-                        OfficialId.findAll(body).map { """{"id":"${it.value}","url":"x","name":"Synced","status":"MATCHED","downloadCount":7}""" }.toList().toString(),
+                        OfficialId.findAll(body).filter { it.value != officialId(UNKNOWN) }.map { """{"id":"${it.value}","url":"x","name":"Synced","status":"MATCHED","downloadCount":7}""" }.toList().toString(),
                     )
                     "GET /games/steam/10/download-sources" -> json(options)
                     else -> error(404)
@@ -157,6 +157,19 @@ class DownloadSourcesRepositoryTest {
     }
 
     @Test
+    fun aSourceHydraCantReadIsNotMatching() = test {
+        // one it refuses, and one it takes but says nothing about
+        listed += listOf(BROKEN, UNKNOWN)
+        val repository = repository()
+        assertTrue(repository.refresh())
+        assertEquals(setOf(DownloadSource.Status.Failed), repository.awaitUrls(BROKEN, UNKNOWN).map { it.status }.toSet())
+        // it's asked again, though: the address may work by then
+        requests.clear()
+        repository.refresh()
+        assertTrue("POST /download-sources" in requests)
+    }
+
+    @Test
     fun aSourceTheServerMissedIsSentAgain() = test {
         listFails = true
         val repository = repository()
@@ -224,7 +237,7 @@ class DownloadSourcesRepositoryTest {
         for (url in listOf("", "sources.example.com/a.json", "javascript:alert(1)", "https://nodots/a.json", "https://a b.com/x")) {
             assertEquals(url, AddSourceResult.InvalidUrl, repository.add(url))
         }
-        assertEquals(AddSourceResult.Failed, repository.add("https://broken.example.com/a.json"))
+        assertEquals(AddSourceResult.Failed, repository.add(BROKEN))
         assertTrue(repository.sources.value.isEmpty())
     }
 
@@ -258,6 +271,8 @@ class DownloadSourcesRepositoryTest {
     private companion object {
         const val A = "https://sources.example.com/a.json"
         const val B = "https://sources.example.com/b.json"
+        const val BROKEN = "https://broken.example.com/a.json"
+        const val UNKNOWN = "https://unknown.example.com/a.json"
         val Url = Regex("""https?://[^"\\]+""")
         val OfficialId = Regex("""of\d{6}""")
     }

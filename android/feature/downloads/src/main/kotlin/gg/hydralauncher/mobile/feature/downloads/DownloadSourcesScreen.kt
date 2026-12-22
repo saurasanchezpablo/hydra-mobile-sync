@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import gg.hydralauncher.mobile.core.designsystem.component.EmptyState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraCard
@@ -62,6 +63,10 @@ internal fun DownloadSourcesScreen(
     var addError by rememberSaveable { mutableStateOf<AddSourceResult?>(null) }
     var removingUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
+    LifecycleStartEffect(viewModel) {
+        val following = viewModel.followMatching()
+        onStopOrDispose { following.cancel() }
+    }
     LaunchedEffect(viewModel) {
         viewModel.added.collect { result ->
             val done = result == AddSourceResult.Added || result == AddSourceResult.AddedOnDeviceOnly
