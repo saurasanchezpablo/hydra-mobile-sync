@@ -25,7 +25,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** With pages and answers as the sites gave them, cut down and without anyone's names. */
+/**
+ * The Mediafire pages and the refusals are the sites' own, cut down and without anyone's names. The
+ * other answers are written from what the desktop launcher reads in them.
+ */
 class HostersTest {
 
     private val server = MockWebServer()
