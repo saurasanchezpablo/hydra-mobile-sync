@@ -21,6 +21,9 @@ import gg.hydralauncher.mobile.core.ui.clearWebData
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -60,7 +63,21 @@ internal class HydraPlayer @Inject constructor(
         }.also { knownSupport = it }
     }
 
+    private val _starting = MutableStateFlow<String?>(null)
+
+    /** The Hydra game being started, if any: Amphora only says that some game is. */
+    val starting: StateFlow<String?> = _starting.asStateFlow()
+
     suspend fun play(activity: ComponentActivity, gameId: String, title: String): PlayResult {
+        if (!_starting.compareAndSet(null, gameId)) return PlayResult.Busy
+        return try {
+            start(activity, gameId, title)
+        } finally {
+            _starting.value = null
+        }
+    }
+
+    private suspend fun start(activity: ComponentActivity, gameId: String, title: String): PlayResult {
         val setup = store.setups.value[gameId] ?: return PlayResult.NeedsSetup
         val sdk = sdk ?: return PlayResult.NeedsSetup
         val startedAt = System.currentTimeMillis()
@@ -79,7 +96,7 @@ internal class HydraPlayer @Inject constructor(
             target = LaunchTarget.Play(game),
             hostActivity = activity,
             // The first start takes a while, and Android refuses to open a game over another app.
-            awaitReadyToPresent = { activity.lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) } },
+            awaitReadyToPresent = { activity.lifecycle.awaitResumed() },
             launchStartedAt = startedAt,
         )
         return when (result) {
@@ -118,6 +135,12 @@ internal fun runtimeErrorText(error: RuntimeError): Int = when (error) {
     is RuntimeError.Network -> R.string.play_runtime_failed
     is RuntimeError.Storage -> R.string.play_runtime_no_space
     is RuntimeError.Integrity, is RuntimeError.Corrupt, is RuntimeError.Io -> R.string.play_runtime_not_installed
+}
+
+/** Fails if the screen is destroyed first, as when dark mode changes and Android makes a new one. */
+internal suspend fun Lifecycle.awaitResumed() {
+    val state = currentStateFlow.first { it == Lifecycle.State.RESUMED || it == Lifecycle.State.DESTROYED }
+    check(state == Lifecycle.State.RESUMED) { "The screen that started the game is gone" }
 }
 
 internal fun isRunning(session: SessionState, setup: PlaySetup): Boolean =

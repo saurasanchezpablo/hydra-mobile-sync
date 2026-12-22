@@ -68,12 +68,14 @@ fun PlaySection(game: Game) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val sdk = if (setup?.player == GamePlayer.Hydra) viewModel.player.sdk else null
         val session = sdk?.sessions?.state?.collectAsStateWithLifecycle()?.value
+        val startingId by viewModel.player.starting.collectAsStateWithLifecycle()
+        val starting = startingId == game.id
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             HydraButton(
                 text = stringResource(
                     when {
                         setup == null -> R.string.play_on_phone
-                        session is SessionState.Launching -> R.string.play_starting
+                        starting -> R.string.play_starting
                         session != null && isRunning(session, setup) -> R.string.play_resume
                         else -> R.string.play_now
                     },
@@ -81,7 +83,7 @@ fun PlaySection(game: Game) {
                 onClick = { if (setup == null) sheetOpen = true else viewModel.play(activity, game) },
                 style = if (setup == null) HydraButtonStyle.Outline else HydraButtonStyle.Primary,
                 leadingIcon = HydraIcons.Play,
-                enabled = session !is SessionState.Launching,
+                enabled = !starting,
                 modifier = Modifier.weight(1f),
             )
             if (setup != null) {
@@ -93,7 +95,7 @@ fun PlaySection(game: Game) {
                 )
             }
         }
-        if (session is SessionState.Launching && (session.step == LaunchStep.Template || session.step == LaunchStep.Shaders)) {
+        if (starting && session is SessionState.Launching && (session.step == LaunchStep.Template || session.step == LaunchStep.Shaders)) {
             Text(stringResource(R.string.play_preparing), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
         val ended = (session as? SessionState.Idle)?.last?.takeIf { it.gameId != null && it.gameId == setup?.engineGameId }
