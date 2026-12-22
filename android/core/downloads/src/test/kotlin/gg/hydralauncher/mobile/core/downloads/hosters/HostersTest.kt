@@ -26,8 +26,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * The Mediafire pages and the refusals are the sites' own, cut down and without anyone's names. The
- * other answers are written from what the desktop launcher reads in them.
+ * The Mediafire pages and the answers to links that don't exist are the sites' own, cut down and
+ * without anyone's names. The others are written from what the desktop launcher reads in them.
  */
 class HostersTest {
 
