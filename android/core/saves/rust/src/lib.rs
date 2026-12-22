@@ -430,6 +430,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_reply_has_the_names_the_app_reads() {
+        let reply = serde_json::to_value(Reply::default()).unwrap();
+        let none = serde_json::Value::Null;
+        assert_eq!(
+            reply,
+            json!({
+                "action": none, "state": none, "error": none,
+                "phoneChangedAt": none, "serverChangedAt": none,
+            })
+        );
+    }
+
+    #[test]
     fn only_a_save_that_goes_on_from_the_last_sync_counts() {
         let last = anchors::new_anchor("pc", "a", 5, "five", Vec::new(), Vec::new());
         let save = |id: &str, version, content: &str| RemoteSnapshotSummary {
