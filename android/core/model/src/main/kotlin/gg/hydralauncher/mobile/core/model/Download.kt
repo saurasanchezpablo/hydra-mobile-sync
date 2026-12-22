@@ -34,6 +34,36 @@ data class DownloadOption(
     val magnet: String?,
 )
 
+/** A service that turns torrents and hosters' links into fast downloads, for people with an account there. */
+enum class DebridService(val title: String) {
+    RealDebrid("Real-Debrid"),
+    Premiumize("Premiumize"),
+    AllDebrid("AllDebrid"),
+    TorBox("TorBox"),
+}
+
+/** The user's account with a debrid service, as far as the app knows. */
+data class DebridAccount(
+    val service: DebridService,
+    val state: State = State.NotSet,
+    /** When the paid plan ends; null if the service doesn't say. */
+    val paidUntil: Long? = null,
+) {
+    enum class State {
+        NotSet,
+
+        /** There's a token; the service hasn't said yet what it thinks of it, or can't be reached. */
+        Unknown,
+        Works,
+
+        /** The token works, but the account has no paid plan. */
+        Free,
+        Rejected,
+    }
+}
+
+enum class SetTokenResult { Saved, Rejected, Unreachable }
+
 /** A game's download on this device. */
 data class GameDownload(
     val id: String,

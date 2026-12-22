@@ -4,6 +4,8 @@ import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import gg.hydralauncher.mobile.core.data.auth.DebridTokenStore
+import gg.hydralauncher.mobile.core.data.auth.EncryptedDebridTokenStore
 import gg.hydralauncher.mobile.core.data.auth.EncryptedSessionStore
 import gg.hydralauncher.mobile.core.data.auth.KeystoreSessionCipher
 import gg.hydralauncher.mobile.core.data.auth.SessionCipher
@@ -19,6 +21,7 @@ import gg.hydralauncher.mobile.core.data.network.ConnectivityNetworkMonitor
 import gg.hydralauncher.mobile.core.data.network.NetworkCatalogueRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkChatRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkCloudRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkDebridRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkDownloadSourcesRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkFriendsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkLeaderboardsRepository
@@ -34,6 +37,7 @@ import gg.hydralauncher.mobile.core.data.network.NetworkSettingsRepository
 import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.CloudRepository
+import gg.hydralauncher.mobile.core.data.repository.DebridRepository
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
 import gg.hydralauncher.mobile.core.data.repository.DownloadSourcesRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
@@ -80,6 +84,8 @@ internal abstract class DataModule {
     @Binds abstract fun cloud(impl: NetworkCloudRepository): CloudRepository
     @Binds abstract fun selfHosted(impl: NetworkSelfHostedRepository): SelfHostedRepository
     @Binds abstract fun downloadSources(impl: NetworkDownloadSourcesRepository): DownloadSourcesRepository
+    @Binds abstract fun debrid(impl: NetworkDebridRepository): DebridRepository
+    @Binds abstract fun debridTokens(impl: EncryptedDebridTokenStore): DebridTokenStore
     @Binds abstract fun recompilations(impl: NetworkRecompilationsRepository): RecompilationsRepository
     @Binds abstract fun session(impl: SessionManager): SessionRepository
     @Binds abstract fun authTokens(impl: SessionManager): AuthTokenSource

@@ -32,6 +32,8 @@ import gg.hydralauncher.mobile.core.model.CollectionResult
 import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ComparisonResult
 import gg.hydralauncher.mobile.core.model.ConversationPaging
+import gg.hydralauncher.mobile.core.model.DebridAccount
+import gg.hydralauncher.mobile.core.model.DebridService
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.DownloadSource
@@ -91,6 +93,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotReportReason
 import gg.hydralauncher.mobile.core.model.ScreenshotReportResult
 import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.SelfHostedServerStatus
+import gg.hydralauncher.mobile.core.model.SetTokenResult
 import gg.hydralauncher.mobile.core.model.SouvenirPage
 import gg.hydralauncher.mobile.core.model.SouvenirSort
 import gg.hydralauncher.mobile.core.model.StartDownloadResult
@@ -541,6 +544,23 @@ interface DownloadsRepository {
 
     /** Picks the queue up again if the system stopped it. Call it while the app is on screen. */
     suspend fun resumeQueue()
+}
+
+/** The user's debrid services. Their tokens stay on this phone. */
+interface DebridRepository {
+    /** One for each service. */
+    val accounts: StateFlow<List<DebridAccount>>
+
+    /** Asks the services whether their tokens still work. */
+    suspend fun refresh()
+
+    /** Keeps [token] once [service] has accepted it. */
+    suspend fun setToken(service: DebridService, token: String): SetTokenResult
+
+    suspend fun removeToken(service: DebridService)
+
+    /** For asking [service] itself, and nothing else; null when there's none. */
+    suspend fun token(service: DebridService): String?
 }
 
 interface LeaderboardsRepository {

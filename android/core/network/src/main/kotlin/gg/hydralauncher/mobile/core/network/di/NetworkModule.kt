@@ -19,6 +19,8 @@ import gg.hydralauncher.mobile.core.network.createHydraAuthApi
 import gg.hydralauncher.mobile.core.network.createSteam250Api
 import gg.hydralauncher.mobile.core.network.createSteamStoreApi
 import gg.hydralauncher.mobile.core.network.createSteamWebApi
+import gg.hydralauncher.mobile.core.network.debrid.DebridApis
+import gg.hydralauncher.mobile.core.network.debrid.createDebridApis
 import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedInterceptor
 import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedServer
 import java.util.concurrent.TimeUnit
@@ -118,4 +120,8 @@ internal object NetworkModule {
     @Provides
     @Singleton
     fun steam250Api(client: OkHttpClient): Steam250Api = createSteam250Api(client)
+
+    @Provides
+    @Singleton
+    fun debridApis(client: OkHttpClient): DebridApis = createDebridApis(client)
 }
