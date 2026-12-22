@@ -46,4 +46,18 @@
     <string name="play_gamenative_get">Obter o GameNative</string>
     <string name="play_gamenative_steps">Faça isto uma vez: no GameNative, adicione esta pasta como jogo personalizado:\n%1$s\nDepois disso, Jogar abre o jogo. O tempo jogado no GameNative não é somado no Hydra.</string>
     <string name="play_gamenative_open">Abrir o GameNative</string>
+    <string name="play_saves_syncing">Sincronizando saves…</string>
+    <string name="play_saves_synced">Saves sincronizados · %1$s</string>
+    <string name="play_saves_offline">Não foi possível conectar ao seu servidor. Os saves deste celular serão sincronizados mais tarde.</string>
+    <string name="play_saves_incomplete">Alguns saves do seu servidor não puderam ser colocados neste celular.</string>
+    <string name="play_saves_unavailable">Os saves não estão sendo sincronizados. Verifique se você entrou na sua conta e se o seu servidor está atualizado.</string>
+    <string name="play_saves_failed">Não foi possível sincronizar os saves. Os deste celular continuam aqui.</string>
+    <string name="play_saves_conflict">Os saves deste celular e os do seu servidor são diferentes.</string>
+    <string name="play_saves_choose">Escolher</string>
+    <string name="play_saves_gamenative">Os saves dos jogos do GameNative não são sincronizados.</string>
+    <string name="play_saves_conflict_title">Qual save você quer manter?</string>
+    <string name="play_saves_conflict_message">O save deste celular e o do seu servidor têm, cada um, mudanças que o outro não tem. O que você não mantiver será substituído nos dois lugares.</string>
+    <string name="play_saves_keep_phone">Manter o deste celular</string>
+    <string name="play_saves_keep_server">Manter o do servidor</string>
+    <string name="play_saves_changed">Última mudança: %1$s</string>
 </resources>

@@ -26,9 +26,9 @@ class PlaySetupStoreTest {
         val first = setupWith(null, folder, program, GamePlayer.Hydra)
         assertEquals(PlaySetup("/games/b", "/games/b/Game.exe", GamePlayer.Hydra), first)
 
-        val played = PlaySetup("/games/a", "/games/a/Game.exe", GamePlayer.Hydra, 7, "one", 60)
+        val played = PlaySetup("/games/a", "/games/a/Game.exe", GamePlayer.Hydra, 7, "one", 60, saves = SaveState(syncedAt = 5))
         val second = setupWith(played, folder, program, GamePlayer.GameNative)
-        assertEquals(PlaySetup("/games/b", "/games/b/Game.exe", GamePlayer.Hydra, prefixId = "one"), second)
+        assertEquals(PlaySetup("/games/b", "/games/b/Game.exe", GamePlayer.Hydra, prefixId = "one", saves = SaveState(syncedAt = 5)), second)
         // and the ones after that, whichever program has run in between
         assertEquals("one", setupWith(second.copy(engineGameId = "two"), folder, program, GamePlayer.Hydra).prefix)
     }

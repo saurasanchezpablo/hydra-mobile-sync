@@ -39,6 +39,7 @@ import gg.hydralauncher.mobile.core.designsystem.component.HydraTextButton
 import gg.hydralauncher.mobile.core.designsystem.icon.HydraIcons
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.SaveSyncStep
 import gg.hydralauncher.mobile.core.ui.LocalSnackbarHostState
 import java.io.File
 import kotlinx.coroutines.launch
@@ -52,6 +53,8 @@ fun PlaySection(game: Game) {
     val setups by viewModel.setups.collectAsStateWithLifecycle()
     val setup = setups[game.id]
     var sheetOpen by rememberSaveable { mutableStateOf(false) }
+    var choosingSave by rememberSaveable { mutableStateOf(false) }
+    var playOnceChosen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(viewModel, game.id) { viewModel.setUpFromDownload(game.id) }
 
     val snackbar = LocalSnackbarHostState.current
@@ -61,6 +64,10 @@ fun PlaySection(game: Game) {
             when (result) {
                 PlayResult.Started -> Unit
                 PlayResult.NeedsSetup -> sheetOpen = true
+                PlayResult.SaveConflict -> {
+                    playOnceChosen = true
+                    choosingSave = true
+                }
                 PlayResult.Busy -> launch { snackbar.showSnackbar(resources.getString(R.string.play_busy)) }
                 PlayResult.Failed -> launch { snackbar.showSnackbar(resources.getString(R.string.play_failed)) }
             }
@@ -104,6 +111,19 @@ fun PlaySection(game: Game) {
         if (starting && session is SessionState.Launching && (session.step == LaunchStep.Template || session.step == LaunchStep.Shaders)) {
             Text(stringResource(R.string.play_preparing), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
+        val savesOn by viewModel.saves.on.collectAsStateWithLifecycle(initialValue = false)
+        val syncing by viewModel.saves.syncing.collectAsStateWithLifecycle()
+        if (savesOn && setup != null) {
+            SavesLine(
+                setup = setup,
+                syncing = syncing == game.id,
+                onRetry = { viewModel.syncSaves(activity, game, SaveSyncStep.BothWays) },
+                onChoose = {
+                    playOnceChosen = false
+                    choosingSave = true
+                },
+            )
+        }
         val ended = (session as? SessionState.Idle)?.last?.takeIf { it.gameId != null && it.gameId == setup?.engineGameId }
         if (ended != null && (ended.problem != null || !ended.reachedDesktop)) CrashNote(sdk, ended)
     }
@@ -119,6 +139,17 @@ fun PlaySection(game: Game) {
                 viewModel.play(activity, game)
             },
             onDismiss = { sheetOpen = false },
+        )
+    }
+    if (choosingSave && setup != null) {
+        SaveConflictSheet(
+            title = game.title,
+            saves = setup.saves,
+            onChoose = { side ->
+                choosingSave = false
+                viewModel.syncSaves(activity, game, side, thenPlay = playOnceChosen)
+            },
+            onDismiss = { choosingSave = false },
         )
     }
 }

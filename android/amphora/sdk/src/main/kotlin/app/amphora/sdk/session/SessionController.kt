@@ -148,7 +148,7 @@ public class SessionController internal constructor(
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), SessionState.Idle(null))
 
     /** True while a session is starting, running, or ending. */
-    internal suspend fun isBusy(): Boolean = launching.value != null || ending.value || observe() != null
+    public suspend fun isBusy(): Boolean = launching.value != null || ending.value || observe() != null
 
     /** What [launch] would run for [target]; null until the runtime is installed. */
     public suspend fun preview(target: LaunchTarget): LaunchPreview? {

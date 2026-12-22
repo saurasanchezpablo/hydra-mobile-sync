@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
 import gg.hydralauncher.mobile.core.model.Game
+import gg.hydralauncher.mobile.core.model.SaveSyncResult
+import gg.hydralauncher.mobile.core.model.SaveSyncStep
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,7 @@ internal class PlayViewModel @Inject constructor(
     private val gameNative: GameNative,
     private val downloads: DownloadsRepository,
     val player: HydraPlayer,
+    val saves: SaveSyncer,
 ) : ViewModel() {
     val setups: StateFlow<Map<String, PlaySetup>> = store.setups
 
@@ -66,10 +69,21 @@ internal class PlayViewModel @Inject constructor(
             resultChannel.send(
                 when (setup?.player) {
                     null -> PlayResult.NeedsSetup
-                    GamePlayer.Hydra -> player.play(activity, game.id, game.title)
+                    GamePlayer.Hydra -> player.play(activity, game.id, game.title) { saves.beforeGame(game.id) }
                     GamePlayer.GameNative -> gameNative.play(activity, identify(game.id, setup))
                 },
             )
+        }
+    }
+
+    /** Tries again, or ends a conflict with the side chosen in [step]. With [thenPlay] the game starts if that worked. */
+    fun syncSaves(activity: ComponentActivity, game: Game, step: SaveSyncStep, thenPlay: Boolean = false) {
+        viewModelScope.launch {
+            when (saves.sync(game.id, step)) {
+                null -> resultChannel.send(PlayResult.Busy)
+                SaveSyncResult.InSync, SaveSyncResult.Incomplete -> if (thenPlay) play(activity, game)
+                else -> Unit
+            }
         }
     }
 

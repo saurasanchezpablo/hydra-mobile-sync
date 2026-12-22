@@ -46,4 +46,18 @@
     <string name="play_gamenative_get">Скачать GameNative</string>
     <string name="play_gamenative_steps">Сделайте это один раз: добавьте эту папку в GameNative как пользовательскую игру:\n%1$s\nПосле этого кнопка «Играть» будет её открывать. Время игры в GameNative не учитывается в Hydra.</string>
     <string name="play_gamenative_open">Открыть GameNative</string>
+    <string name="play_saves_syncing">Синхронизация сохранений…</string>
+    <string name="play_saves_synced">Сохранения синхронизированы · %1$s</string>
+    <string name="play_saves_offline">Не удаётся подключиться к вашему серверу. Сохранения с этого телефона синхронизируются позже.</string>
+    <string name="play_saves_incomplete">Некоторые сохранения с вашего сервера не удалось перенести на этот телефон.</string>
+    <string name="play_saves_unavailable">Сохранения не синхронизируются. Проверьте, что вы вошли в аккаунт и что ваш сервер обновлён.</string>
+    <string name="play_saves_failed">Не удалось синхронизировать сохранения. Те, что на этом телефоне, остались на месте.</string>
+    <string name="play_saves_conflict">Сохранения на этом телефоне и на вашем сервере различаются.</string>
+    <string name="play_saves_choose">Выбрать</string>
+    <string name="play_saves_gamenative">Сохранения игр, запущенных в GameNative, не синхронизируются.</string>
+    <string name="play_saves_conflict_title">Какое сохранение оставить?</string>
+    <string name="play_saves_conflict_message">В сохранении на этом телефоне и в сохранении на вашем сервере есть изменения, которых нет в другом. То, которое вы не оставите, будет заменено и там, и там.</string>
+    <string name="play_saves_keep_phone">Оставить с этого телефона</string>
+    <string name="play_saves_keep_server">Оставить с сервера</string>
+    <string name="play_saves_changed">Последнее изменение: %1$s</string>
 </resources>

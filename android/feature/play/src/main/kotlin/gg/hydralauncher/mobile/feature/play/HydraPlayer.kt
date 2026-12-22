@@ -17,6 +17,7 @@ import app.amphora.sdk.session.LaunchResult
 import app.amphora.sdk.session.LaunchTarget
 import app.amphora.sdk.session.SessionState
 import dagger.hilt.android.qualifiers.ApplicationContext
+import gg.hydralauncher.mobile.core.model.SaveSyncGame
 import gg.hydralauncher.mobile.core.ui.clearWebData
 import java.io.File
 import javax.inject.Inject
@@ -37,6 +38,9 @@ internal sealed interface PlayResult {
     /** Something the play sheet explains and offers to fix. */
     data object NeedsSetup : PlayResult
     data object Busy : PlayResult
+
+    /** Someone has to choose between the phone's save and the server's first. */
+    data object SaveConflict : PlayResult
     data object Failed : PlayResult
 }
 
@@ -68,16 +72,28 @@ internal class HydraPlayer @Inject constructor(
     /** The Hydra game being started, if any: Amphora only says that some game is. */
     val starting: StateFlow<String?> = _starting.asStateFlow()
 
-    suspend fun play(activity: ComponentActivity, gameId: String, title: String): PlayResult {
+    /** A game is starting, running or ending. */
+    suspend fun isBusy(): Boolean = sdk?.sessions?.isBusy() == true
+
+    /** The game as the save engine needs it; null until it has run here. */
+    suspend fun saveSyncGame(gameId: String, setup: PlaySetup): SaveSyncGame? {
+        val sdk = sdk ?: return null
+        val prefix = setup.prefix ?: return null
+        val game = sdk.library.games.filterNotNull().first().firstOrNull { it.id == setup.engineGameId || it.id == prefix } ?: return null
+        return SaveSyncGame(gameId, game.title, setup.exe, setup.folder, sdk.prefixes.info(prefix).dir.path)
+    }
+
+    /** [bringSaves] runs right before the game does, and false keeps it from starting. */
+    suspend fun play(activity: ComponentActivity, gameId: String, title: String, bringSaves: suspend () -> Boolean): PlayResult {
         if (!_starting.compareAndSet(null, gameId)) return PlayResult.Busy
         return try {
-            start(activity, gameId, title)
+            start(activity, gameId, title, bringSaves)
         } finally {
             _starting.value = null
         }
     }
 
-    private suspend fun start(activity: ComponentActivity, gameId: String, title: String): PlayResult {
+    private suspend fun start(activity: ComponentActivity, gameId: String, title: String, bringSaves: suspend () -> Boolean): PlayResult {
         val setup = store.setups.value[gameId] ?: return PlayResult.NeedsSetup
         val sdk = sdk ?: return PlayResult.NeedsSetup
         val startedAt = System.currentTimeMillis()
@@ -92,13 +108,20 @@ internal class HydraPlayer @Inject constructor(
         val game = engineGame(sdk, gameId, setup, title) ?: return PlayResult.Failed
         // The game can read Hydra's own files, and older versions kept the sign-in cookies there.
         clearWebData()
+        var savesReady = true
         val result = sdk.sessions.launch(
             target = LaunchTarget.Play(game.copy(prefixId = store.setups.value[gameId]?.prefix ?: game.prefixId)),
             hostActivity = activity,
-            // The first start takes a while, and Android refuses to open a game over another app.
-            awaitReadyToPresent = { activity.lifecycle.awaitResumed() },
+            awaitReadyToPresent = {
+                // By now a new game has its Windows folders too, and nothing runs in them yet.
+                savesReady = bringSaves()
+                check(savesReady) { "The saves are in conflict" }
+                // The first start takes a while, and Android refuses to open a game over another app.
+                activity.lifecycle.awaitResumed()
+            },
             launchStartedAt = startedAt,
         )
+        if (!savesReady) return PlayResult.SaveConflict
         return when (result) {
             is LaunchResult.Started -> PlayResult.Started
             is LaunchResult.Busy -> PlayResult.Busy

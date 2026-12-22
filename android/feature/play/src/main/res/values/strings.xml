@@ -48,4 +48,18 @@
     <string name="play_gamenative_get">Get GameNative</string>
     <string name="play_gamenative_steps">Do this once: in GameNative, add this folder as a custom game:\n%1$s\nAfter that, Play opens it. Time played in GameNative isn\'t added to Hydra.</string>
     <string name="play_gamenative_open">Open GameNative</string>
+    <string name="play_saves_syncing">Syncing saves…</string>
+    <string name="play_saves_synced">Saves synced · %1$s</string>
+    <string name="play_saves_offline">Your server can\'t be reached. This phone\'s saves will be synced later.</string>
+    <string name="play_saves_incomplete">Some of the saves on your server couldn\'t be put on this phone.</string>
+    <string name="play_saves_unavailable">Saves aren\'t being synced. Check that you\'re signed in and that your server is up to date.</string>
+    <string name="play_saves_failed">The saves couldn\'t be synced. The ones on this phone are still here.</string>
+    <string name="play_saves_conflict">The saves on this phone and on your server are different.</string>
+    <string name="play_saves_choose">Choose</string>
+    <string name="play_saves_gamenative">Saves of games played in GameNative aren\'t synced.</string>
+    <string name="play_saves_conflict_title">Which save do you want to keep?</string>
+    <string name="play_saves_conflict_message">The save on this phone and the one on your server each have changes the other doesn\'t. The one you don\'t keep is replaced on both.</string>
+    <string name="play_saves_keep_phone">Keep this phone\'s</string>
+    <string name="play_saves_keep_server">Keep the server\'s</string>
+    <string name="play_saves_changed">Last changed: %1$s</string>
 </resources>

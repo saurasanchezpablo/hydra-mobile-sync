@@ -61,6 +61,7 @@ The apps are in testing.
 
 - Run a Windows game from its page, from a folder on the phone, with the player built into the app ([Amphora](https://github.com/amphora-dev/amphora)) or in the [GameNative](https://github.com/utkarshdalal/GameNative) app; you choose for each game
 - Time played in the built-in player is added to your library
+- With your own hydra-server, saves go back and forth between the phone and your PC: they're synced before and after each game in the built-in player, and later if there was no connection. Saves of games played in GameNative aren't synced
 - The built-in player needs Android 12 and Adreno 7xx or 8xx graphics. Playing in GameNative from Hydra needs Android 11
 
 ## Repository
