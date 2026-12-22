@@ -455,7 +455,7 @@ class DownloadQueueTest {
         assertTrue(part.exists())
 
         assertEquals(StartDownloadResult.Started, queue.addLink("a", Downloader.PixelDrain, "https://pixeldrain.example/2"))
-        val replaced = queue.downloads.first { all -> all.none { it.status == Status.Failed } }.single()
+        val replaced = queue.downloads.first { all -> all.any { it.downloader == Downloader.PixelDrain } }.single()
         assertEquals(Downloader.PixelDrain to "Download/Hydra/a", replaced.downloader to replaced.folder)
         assertFalse(part.exists())
         // it's waiting its turn now, so it isn't replaced again
