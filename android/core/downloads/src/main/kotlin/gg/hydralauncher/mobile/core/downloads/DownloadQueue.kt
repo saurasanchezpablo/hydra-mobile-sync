@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.os.Process
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import gg.hydralauncher.mobile.core.data.di.ApplicationScope
 import gg.hydralauncher.mobile.core.data.local.JsonFile
@@ -128,8 +129,13 @@ internal class DownloadQueue(
             saved.value = queue
             queue.downloads.filter { it.deleting }.forEach { launch { deleteFiles(it) } }
             saved.collect { latest ->
-                // a full disk: the next change tries again
-                if (latest != null) runCatching { file.write(latest) }
+                if (latest == null) return@collect
+                try {
+                    file.write(latest)
+                } catch (error: IOException) {
+                    // a full disk, for example: the next change tries again
+                    Log.w(TAG, "Couldn't save the queue", error)
+                }
             }
         }
     }
@@ -222,6 +228,7 @@ internal class DownloadQueue(
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
+            Log.w(TAG, "${record.step} failed", error)
             val problem = error as? DownloadProblem ?: DownloadProblem(if (error is IOException) DownloadFailure.Storage else DownloadFailure.Torrent)
             change(record.id) { it.copy(failure = problem.failure, missingBytes = problem.missingBytes) }
         } finally {
@@ -347,6 +354,7 @@ internal class DownloadQueue(
     }
 
     private companion object {
+        const val TAG = "Downloads"
         const val FOLDER = "Hydra"
         const val UNPACK_PASSES = 2
         val TorrentId = Regex("""xt=urn:bt[a-z]+:([^&]+)""", RegexOption.IGNORE_CASE)

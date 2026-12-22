@@ -19,6 +19,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        // android.util.Log
+        unitTests.isReturnDefaultValues = true
+    }
+
     lint {
         // the other figure counts cached files Android could clear, which nothing here asks it to
         disable += "UsableSpace"
