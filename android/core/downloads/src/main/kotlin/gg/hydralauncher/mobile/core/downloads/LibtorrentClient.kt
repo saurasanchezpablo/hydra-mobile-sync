@@ -39,12 +39,12 @@ import org.libtorrent4j.swig.torrent_flags_t
 
 /** The state files are libtorrent's resume data, with the torrent's description inside. */
 @Singleton
-internal class LibtorrentClient @Inject constructor() : TorrentClient {
+internal class LibtorrentClient(private val settings: SettingsPack.() -> Unit) : TorrentClient {
+
+    @Inject
+    constructor() : this(settings = {})
 
     private var running: SessionManager? = null
-
-    /** For tests, which stay on the machine they run on. */
-    internal var settings: SettingsPack.() -> Unit = {}
 
     override suspend fun fetchDetails(magnet: String, state: File): Boolean = withContext(Dispatchers.IO) {
         val params = try {
@@ -109,14 +109,12 @@ internal class LibtorrentClient @Inject constructor() : TorrentClient {
     }
 
     private fun session(): SessionManager = running ?: SessionManager().also {
-        val pack = SettingsPack().setMaxMetadataSizeTo(MAX_DETAILS_BYTES).apply(settings)
+        val pack = SettingsPack().apply { maxMetadataSize = MAX_DETAILS_BYTES }.apply(settings)
         // plain file access: memory-mapped files turn a full disk into a crash, and take over the
         // signals Java needs for itself
         it.start(SessionParams(pack).apply { setPosixDiskIO() })
         running = it
     }
-
-    private fun SettingsPack.setMaxMetadataSizeTo(bytes: Int) = apply { maxMetadataSize = bytes }
 
     /** Adds the torrent for as long as [block] runs. */
     private suspend inline fun <T> withTorrent(params: AddTorrentParams, block: (TorrentHandle) -> T): T {

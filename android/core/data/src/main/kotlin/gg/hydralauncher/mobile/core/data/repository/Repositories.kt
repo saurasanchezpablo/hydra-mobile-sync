@@ -521,8 +521,15 @@ interface DownloadsRepository {
 
     suspend fun setMobileDataAllowed(allowed: Boolean)
 
-    /** Queues [magnet], the torrent of [option], for a game. */
-    suspend fun start(gameId: String, gameTitle: String, coverUrl: String?, option: DownloadOption, magnet: String): StartDownloadResult
+    /** Queues the torrent in [magnet] for a game. [sizeBytes] is what its source says, if anything. */
+    suspend fun start(
+        gameId: String,
+        gameTitle: String,
+        coverUrl: String?,
+        optionTitle: String,
+        sizeBytes: Long?,
+        magnet: String,
+    ): StartDownloadResult
 
     suspend fun pause(id: String)
 

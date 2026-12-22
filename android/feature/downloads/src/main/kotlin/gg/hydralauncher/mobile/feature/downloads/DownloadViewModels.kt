@@ -172,7 +172,7 @@ class DownloadOptionsViewModel @Inject constructor(
     fun start(option: DownloadOption) {
         val magnet = option.magnet ?: return
         viewModelScope.launch {
-            startedChannel.send(downloads.start(route.gameId, route.title, route.coverUrl, option, magnet))
+            startedChannel.send(downloads.start(route.gameId, route.title, route.coverUrl, option.title, option.sizeBytes, magnet))
         }
     }
 }

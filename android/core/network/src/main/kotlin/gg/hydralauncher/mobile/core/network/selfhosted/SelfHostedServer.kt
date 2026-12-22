@@ -16,8 +16,8 @@ import okhttp3.Request
 
 /**
  * A self-hosted Hydra server (hydra-server) that keeps the user's cloud saves and download sources
- * in place of Hydra Cloud, as in the desktop launcher's self-hosted fork. The server is called with the official
- * access token and checks it against Hydra itself, so there's no second sign-in.
+ * in place of Hydra Cloud, as in the desktop launcher's self-hosted fork. The server is called with
+ * the official access token and checks it against Hydra itself, so there's no second sign-in.
  *
  * A feature counts only once the server's `/capabilities` lists it: until then, or while the
  * server can't be reached, its requests fail rather than go to Hydra Cloud.

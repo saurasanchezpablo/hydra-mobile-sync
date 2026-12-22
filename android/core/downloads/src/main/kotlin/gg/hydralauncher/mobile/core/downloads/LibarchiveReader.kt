@@ -34,7 +34,7 @@ internal class LibarchiveReader(volumes: List<File>) : ArchiveReader {
         if (entry == 0L) return null
         val sameAs = ArchiveEntry.hardlink(entry)?.toString(Charsets.UTF_8) ?: ArchiveEntry.hardlinkUtf8(entry)
         ArchiveReader.Entry(
-            // shortcut: names in an old code page lose their accents, until one can be chosen
+            // names in an old code page lose their accents
             name = (ArchiveEntry.pathname(entry)?.toString(Charsets.UTF_8) ?: ArchiveEntry.pathnameUtf8(entry)).orEmpty(),
             type = when (ArchiveEntry.filetype(entry)) {
                 ArchiveEntry.AE_IFDIR -> ArchiveReader.Type.Directory

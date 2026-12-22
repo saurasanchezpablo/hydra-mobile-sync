@@ -12,7 +12,6 @@ import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.downloads.DownloadRecord.Step
 import gg.hydralauncher.mobile.core.model.DownloadFailure
-import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.GameDownload
 import gg.hydralauncher.mobile.core.model.GameDownload.Status
 import gg.hydralauncher.mobile.core.model.StartDownloadResult
@@ -164,32 +163,36 @@ internal class DownloadQueue(
         if (hasWork) host.start(allowed, networksChanged = true)
     }
 
-    override suspend fun start(gameId: String, gameTitle: String, coverUrl: String?, option: DownloadOption, magnet: String): StartDownloadResult =
-        withContext(Dispatchers.IO) {
-            // one at a time: two quick taps would both find the torrent missing and the folder free
-            starting.withLock { add(gameId, gameTitle, coverUrl, option, magnet) }
+    override suspend fun start(
+        gameId: String,
+        gameTitle: String,
+        coverUrl: String?,
+        optionTitle: String,
+        sizeBytes: Long?,
+        magnet: String,
+    ): StartDownloadResult = withContext(Dispatchers.IO) {
+        // one at a time: two quick taps would both find the torrent missing and the folder free
+        starting.withLock {
+            val queue = saved.filterNotNull().first()
+            if (queue.downloads.any { torrentId(it.magnet) == torrentId(magnet) }) return@withLock StartDownloadResult.AlreadyAdded
+            root.mkdirs()
+            // the exact size, with room to unpack, is checked once the torrent says what's in it
+            val missing = missingSpace(sizeBytes ?: 0, root.usableSpace)
+            if (root.isDirectory && missing > 0) return@withLock StartDownloadResult.NoSpace(missing)
+            val record = DownloadRecord(
+                id = UUID.randomUUID().toString(),
+                gameId = gameId,
+                gameTitle = gameTitle,
+                coverUrl = coverUrl,
+                optionTitle = optionTitle,
+                magnet = magnet,
+                folder = freeFolder(gameTitle, queue),
+                queuedAt = System.currentTimeMillis(),
+            )
+            change { it.copy(downloads = it.downloads + record) }
+            startHost()
+            StartDownloadResult.Started
         }
-
-    private suspend fun add(gameId: String, gameTitle: String, coverUrl: String?, option: DownloadOption, magnet: String): StartDownloadResult {
-        val queue = saved.filterNotNull().first()
-        if (queue.downloads.any { torrentId(it.magnet) == torrentId(magnet) }) return StartDownloadResult.AlreadyAdded
-        root.mkdirs()
-        // the exact size, with room to unpack, is checked once the torrent says what's in it
-        val missing = missingSpace(option.sizeBytes ?: 0, root.usableSpace)
-        if (root.isDirectory && missing > 0) return StartDownloadResult.NoSpace(missing)
-        val record = DownloadRecord(
-            id = UUID.randomUUID().toString(),
-            gameId = gameId,
-            gameTitle = gameTitle,
-            coverUrl = coverUrl,
-            optionTitle = option.title,
-            magnet = magnet,
-            folder = freeFolder(gameTitle, queue),
-            queuedAt = System.currentTimeMillis(),
-        )
-        change { it.copy(downloads = it.downloads + record) }
-        startHost()
-        return StartDownloadResult.Started
     }
 
     override suspend fun pause(id: String) = change(id) { it.copy(paused = true) }

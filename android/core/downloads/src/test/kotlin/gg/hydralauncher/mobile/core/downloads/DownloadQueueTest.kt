@@ -2,7 +2,6 @@ package gg.hydralauncher.mobile.core.downloads
 
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.model.DownloadFailure
-import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.GameDownload
 import gg.hydralauncher.mobile.core.model.GameDownload.Status
 import gg.hydralauncher.mobile.core.model.StartDownloadResult
@@ -119,7 +118,8 @@ class DownloadQueueTest {
         gameId = "steam:$name",
         gameTitle = name,
         coverUrl = null,
-        option = DownloadOption(name, "$name option", null, null, size, null, magnet(name)),
+        optionTitle = "$name option",
+        sizeBytes = size,
         magnet = magnet(name),
     )
 
@@ -291,8 +291,8 @@ class DownloadQueueTest {
         queue.add("a")
         assertEquals(StartDownloadResult.AlreadyAdded, queue.add("A"))
         File(root, "b").mkdirs()
-        queue.start("steam:b", "B", null, DownloadOption("b", "b", null, null, null, null, null), magnet("b"))
-        queue.start("steam:c", "..", null, DownloadOption("c", "c", null, null, null, null, null), magnet("c"))
+        queue.start("steam:b", "B", null, "b", null, magnet("b"))
+        queue.start("steam:c", "..", null, "c", null, magnet("c"))
         val folders = queue.downloads.first { it.size == 3 }.associate { it.gameId to it.folder }
         assertEquals("Download/Hydra/Game", folders["steam:c"])
         assertTrue(folders.getValue("steam:b").startsWith("Download/Hydra/B"))

@@ -15,7 +15,6 @@ data class ProfileDownloadSourceDto(
 @Serializable
 data class DownloadSourceDto(
     val id: String = "",
-    val url: String = "",
     val name: String? = null,
     val status: String? = null,
     val downloadCount: Int = 0,
@@ -37,6 +36,5 @@ data class DownloadOptionDto(
     val uris: List<String> = emptyList(),
     val fileSize: String? = null,
     val uploadDate: String? = null,
-    val downloadSourceId: String? = null,
     val downloadSourceName: String? = null,
 )

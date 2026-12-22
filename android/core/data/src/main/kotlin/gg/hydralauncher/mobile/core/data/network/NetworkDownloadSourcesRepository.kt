@@ -137,7 +137,7 @@ internal class NetworkDownloadSourcesRepository(
     override suspend fun options(gameId: String): List<DownloadOption> {
         val ids = current().visibleTo(account.me.value?.id).mapNotNull { it.id }
         if (ids.isEmpty()) return emptyList()
-        // shortcut: the first 100, as on the desktop; page through them if a game ever has more
+        // only the first 100, as on the desktop
         return api.downloadOptions(gameId.substringBefore(':'), gameId.substringAfter(':'), ids, take = OPTIONS)
             .filter { it.uris.isNotEmpty() }
             .map(DownloadOptionDto::toModel)

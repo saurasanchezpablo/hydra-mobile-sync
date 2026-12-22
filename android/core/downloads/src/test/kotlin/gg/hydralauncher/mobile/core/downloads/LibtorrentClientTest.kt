@@ -56,7 +56,7 @@ class LibtorrentClientTest {
         }
         // not its memory-mapped files: those take over the crash signals Java needs for itself
         seeder = SessionManager().apply { start(SessionParams(SettingsPack().apply { local() }).apply { setPosixDiskIO() }) }
-        client = LibtorrentClient().apply { settings = { local() } }
+        client = LibtorrentClient { local() }
         tracker.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val port = seeder.swig().listen_port()
@@ -160,7 +160,7 @@ class LibtorrentClientTest {
         client.close()
 
         shared(magnet).uploadLimit = 0
-        client = LibtorrentClient().apply { settings = { local() } }
+        client = LibtorrentClient { local() }
         val downloading = client.download(state, folder, paths).onEach { delay(1) }.toList().filter { !it.checking }
         assertTrue("${downloading.first().doneBytes} < $before", downloading.first().doneBytes >= before)
         assertArrayEquals(disc, File(folder, "disc.bin").readBytes())
