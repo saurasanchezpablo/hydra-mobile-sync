@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_channel">Downloads</string>
+    <string name="downloads_speed">%1$s/s</string>
+    <string name="downloads_preparing">Preparando…</string>
+    <string name="downloads_unpacking">Extraindo…</string>
+    <string name="downloads_waiting">Aguardando uma rede permitida</string>
+    <string name="downloads_completed">Baixado e pronto</string>
+    <string name="downloads_failed">O download falhou. Toque para ver o motivo.</string>
+    <plurals name="downloads_queued">
+        <item quantity="one">Mais %1$d na fila</item>
+        <item quantity="many">Mais %1$d na fila</item>
+        <item quantity="other">Mais %1$d na fila</item>
+    </plurals>
+</resources>
