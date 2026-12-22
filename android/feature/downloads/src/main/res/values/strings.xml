@@ -21,6 +21,8 @@
     <string name="downloads_status_queued">Queued</string>
     <string name="downloads_status_waiting">Waiting for an allowed network</string>
     <string name="downloads_status_details">Getting the torrent\'s details…</string>
+    <string name="downloads_status_preparing">Asking %1$s for the files…</string>
+    <string name="downloads_status_preparing_percent">%1$s is getting the files… %2$s</string>
     <string name="downloads_status_checking">Checking files…</string>
     <string name="downloads_status_downloading">%1$s of %2$s · %3$s/s</string>
     <string name="downloads_status_unpacking">Unpacking…</string>
@@ -34,6 +36,14 @@
     <string name="downloads_failed_archive">The archive couldn\'t be unpacked. It\'s still in %1$s.</string>
     <string name="downloads_failed_storage">The files couldn\'t be written to the Download folder.</string>
     <string name="downloads_failed_torrent">This torrent couldn\'t be downloaded.</string>
+    <string name="downloads_failed_link_dead">%1$s no longer has this file. Pick another download option, or another way to download this one.</string>
+    <string name="downloads_failed_link_refused">%1$s didn\'t give the file. Try again later, or pick another way to download it.</string>
+    <string name="downloads_failed_token">%1$s rejects your token. Paste a new one in Settings, Debrid services, and try again.</string>
+    <string name="downloads_failed_not_premium">%1$s needs a paid plan for this. Renew it, or pick another way to download it.</string>
+    <string name="downloads_failed_still_preparing">%1$s is still getting the files. Try again later: it goes on without the app.</string>
+    <string name="downloads_failed_sign_in">Sign in to Hydra to download from %1$s, and try again.</string>
+    <string name="downloads_failed_cloud">%1$s needs a Hydra Cloud subscription. Pick another way to download it.</string>
+    <string name="downloads_failed_connection">The connection to %1$s keeps failing. What was downloaded is kept: try again later.</string>
     <string name="options_title">Download options</string>
     <string name="options_download">Download</string>
     <string name="options_not_supported">Not supported yet: file hosters only</string>

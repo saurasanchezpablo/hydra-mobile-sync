@@ -39,9 +39,12 @@ internal interface TorrentClient {
 
 /** Where each of a torrent's files goes: without the folder the torrent wraps them in. */
 internal fun placeFiles(files: List<TorrentFile>): List<String?> {
-    val wrapper = files.map { it.path.substringBefore('/', missingDelimiterValue = "") }.distinct().singleOrNull().orEmpty()
     val paths = SafePaths()
-    return files.map { file ->
-        if (file.isData) paths.file(if (wrapper.isEmpty()) file.path else file.path.removePrefix("$wrapper/")) else null
-    }
+    return withoutWrapper(files.map { it.path }).zip(files) { path, file -> if (file.isData) paths.file(path) else null }
+}
+
+/** [paths] without the one folder they're all in, if there is one. */
+internal fun withoutWrapper(paths: List<String>): List<String> {
+    val wrapper = paths.map { it.substringBefore('/', missingDelimiterValue = "") }.distinct().singleOrNull().orEmpty()
+    return if (wrapper.isEmpty()) paths else paths.map { it.removePrefix("$wrapper/") }
 }

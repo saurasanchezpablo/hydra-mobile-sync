@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.downloads
 
 import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.network.debrid.DebridException
 import java.io.File
 import java.io.IOException
 
@@ -9,7 +10,17 @@ internal class DownloadProblem(
     val failure: DownloadFailure,
     val missingBytes: Long = 0,
     cause: Throwable? = null,
+    /** The link that failed, when it's about one. */
+    val link: String? = null,
 ) : IOException(failure.name, cause)
+
+internal val DebridException.failure: DownloadFailure
+    get() = when (reason) {
+        DebridException.Reason.Token -> DownloadFailure.TokenRejected
+        DebridException.Reason.Premium -> DownloadFailure.NotPremium
+        DebridException.Reason.Gone -> DownloadFailure.LinkDead
+        DebridException.Reason.Refused -> DownloadFailure.LinkRefused
+    }
 
 /** Always left free, as on the desktop. */
 internal const val SPARE_BYTES = 512L * 1024 * 1024

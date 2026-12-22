@@ -181,6 +181,9 @@ private fun statusLine(download: GameDownload): String = when (download.status) 
     Status.Queued -> stringResource(R.string.downloads_status_queued)
     Status.WaitingForNetwork -> stringResource(R.string.downloads_status_waiting)
     Status.FetchingDetails -> stringResource(R.string.downloads_status_details)
+    Status.Preparing -> download.progress?.let {
+        stringResource(R.string.downloads_status_preparing_percent, download.downloader.title, formatPercent(it * 100.0))
+    } ?: stringResource(R.string.downloads_status_preparing, download.downloader.title)
     Status.Checking -> stringResource(R.string.downloads_status_checking)
     Status.Downloading -> stringResource(
         R.string.downloads_status_downloading,
@@ -196,12 +199,27 @@ private fun statusLine(download: GameDownload): String = when (download.status) 
         stringResource(R.string.downloads_status_paused)
     }
     Status.Completed -> stringResource(R.string.downloads_status_completed, download.folder)
-    Status.Failed -> when (download.failure) {
+    Status.Failed -> listOfNotNull(failureLine(download), download.failedLink).joinToString("\n")
+}
+
+/** What went wrong, and what to do about it. */
+@Composable
+private fun failureLine(download: GameDownload): String {
+    val service = download.downloader.title
+    return when (download.failure) {
         DownloadFailure.NoSpace -> stringResource(R.string.downloads_failed_space, bytes(download.missingBytes))
         DownloadFailure.NoPeers -> stringResource(R.string.downloads_failed_peers)
         DownloadFailure.PasswordProtected -> stringResource(R.string.downloads_failed_password, download.folder)
         DownloadFailure.BadArchive -> stringResource(R.string.downloads_failed_archive, download.folder)
         DownloadFailure.Storage -> stringResource(R.string.downloads_failed_storage)
         DownloadFailure.Torrent, null -> stringResource(R.string.downloads_failed_torrent)
+        DownloadFailure.LinkDead -> stringResource(R.string.downloads_failed_link_dead, service)
+        DownloadFailure.LinkRefused -> stringResource(R.string.downloads_failed_link_refused, service)
+        DownloadFailure.TokenRejected -> stringResource(R.string.downloads_failed_token, service)
+        DownloadFailure.NotPremium -> stringResource(R.string.downloads_failed_not_premium, service)
+        DownloadFailure.StillPreparing -> stringResource(R.string.downloads_failed_still_preparing, service)
+        DownloadFailure.NeedsSignIn -> stringResource(R.string.downloads_failed_sign_in, service)
+        DownloadFailure.NeedsHydraCloud -> stringResource(R.string.downloads_failed_cloud, service)
+        DownloadFailure.Connection -> stringResource(R.string.downloads_failed_connection, service)
     }
 }

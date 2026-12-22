@@ -21,6 +21,8 @@
     <string name="downloads_status_queued">En cola</string>
     <string name="downloads_status_waiting">Esperando una red permitida</string>
     <string name="downloads_status_details">Obteniendo los detalles del torrent…</string>
+    <string name="downloads_status_preparing">Pidiendo los archivos a %1$s…</string>
+    <string name="downloads_status_preparing_percent">%1$s está obteniendo los archivos… %2$s</string>
     <string name="downloads_status_checking">Comprobando archivos…</string>
     <string name="downloads_status_downloading">%1$s de %2$s · %3$s/s</string>
     <string name="downloads_status_unpacking">Descomprimiendo…</string>
@@ -34,6 +36,14 @@
     <string name="downloads_failed_archive">No se ha podido descomprimir el archivo. Sigue en %1$s.</string>
     <string name="downloads_failed_storage">No se han podido escribir los archivos en la carpeta Download.</string>
     <string name="downloads_failed_torrent">No se ha podido descargar este torrent.</string>
+    <string name="downloads_failed_link_dead">%1$s ya no tiene este archivo. Elige otra opción de descarga u otra forma de descargar esta.</string>
+    <string name="downloads_failed_link_refused">%1$s no ha dado el archivo. Prueba más tarde o elige otra forma de descargarlo.</string>
+    <string name="downloads_failed_token">%1$s rechaza tu token. Pega uno nuevo en Ajustes, Servicios debrid, y reinténtalo.</string>
+    <string name="downloads_failed_not_premium">%1$s necesita un plan de pago para esto. Renuévalo o elige otra forma de descargarlo.</string>
+    <string name="downloads_failed_still_preparing">%1$s sigue obteniendo los archivos. Prueba más tarde: continúa sin la aplicación.</string>
+    <string name="downloads_failed_sign_in">Inicia sesión en Hydra para descargar de %1$s y reinténtalo.</string>
+    <string name="downloads_failed_cloud">%1$s necesita una suscripción a Hydra Cloud. Elige otra forma de descargarlo.</string>
+    <string name="downloads_failed_connection">La conexión con %1$s falla una y otra vez. Lo descargado se conserva: prueba más tarde.</string>
     <string name="options_title">Opciones de descarga</string>
     <string name="options_download">Descargar</string>
     <string name="options_not_supported">Aún no compatible: solo servidores de archivos</string>

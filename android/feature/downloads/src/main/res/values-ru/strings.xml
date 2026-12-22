@@ -21,6 +21,8 @@
     <string name="downloads_status_queued">В очереди</string>
     <string name="downloads_status_waiting">Ожидание разрешённой сети</string>
     <string name="downloads_status_details">Получение данных торрента…</string>
+    <string name="downloads_status_preparing">Запрос файлов у %1$s…</string>
+    <string name="downloads_status_preparing_percent">%1$s получает файлы… %2$s</string>
     <string name="downloads_status_checking">Проверка файлов…</string>
     <string name="downloads_status_downloading">%1$s из %2$s · %3$s/с</string>
     <string name="downloads_status_unpacking">Распаковка…</string>
@@ -34,6 +36,14 @@
     <string name="downloads_failed_archive">Не удалось распаковать архив. Он остался в %1$s.</string>
     <string name="downloads_failed_storage">Не удалось записать файлы в папку Download.</string>
     <string name="downloads_failed_torrent">Не удалось загрузить этот торрент.</string>
+    <string name="downloads_failed_link_dead">На %1$s этого файла больше нет. Выберите другой вариант загрузки или другой способ для этого.</string>
+    <string name="downloads_failed_link_refused">%1$s не отдаёт файл. Попробуйте позже или выберите другой способ загрузки.</string>
+    <string name="downloads_failed_token">%1$s отклоняет ваш токен. Вставьте новый в разделе «Настройки», «Debrid-сервисы», и повторите.</string>
+    <string name="downloads_failed_not_premium">Для этого %1$s требует платный тариф. Продлите его или выберите другой способ загрузки.</string>
+    <string name="downloads_failed_still_preparing">%1$s ещё получает файлы. Попробуйте позже: это продолжается и без приложения.</string>
+    <string name="downloads_failed_sign_in">Войдите в Hydra, чтобы загружать с %1$s, и повторите.</string>
+    <string name="downloads_failed_cloud">Для %1$s нужна подписка Hydra Cloud. Выберите другой способ загрузки.</string>
+    <string name="downloads_failed_connection">Соединение с %1$s постоянно прерывается. Загруженное сохранено: попробуйте позже.</string>
     <string name="options_title">Варианты загрузки</string>
     <string name="options_download">Загрузить</string>
     <string name="options_not_supported">Пока не поддерживается: только файлообменники</string>

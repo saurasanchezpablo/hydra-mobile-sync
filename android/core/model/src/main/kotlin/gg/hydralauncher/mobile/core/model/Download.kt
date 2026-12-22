@@ -34,12 +34,37 @@ data class DownloadOption(
     val magnet: String?,
 )
 
+/** One way to get a [DownloadOption]. */
+data class DownloadWay(
+    val downloader: Downloader,
+    /** More than one when the download comes in parts. */
+    val links: List<String>,
+)
+
 /** A service that turns torrents and hosters' links into fast downloads, for people with an account there. */
 enum class DebridService(val title: String) {
     RealDebrid("Real-Debrid"),
     Premiumize("Premiumize"),
     AllDebrid("AllDebrid"),
     TorBox("TorBox"),
+}
+
+/** What can fetch a download, named as on the desktop. The names are saved with each download. */
+enum class Downloader(val title: String, val debrid: DebridService? = null) {
+    Torrent("Torrent"),
+    RealDebrid(DebridService.RealDebrid.title, DebridService.RealDebrid),
+    Premiumize(DebridService.Premiumize.title, DebridService.Premiumize),
+    AllDebrid(DebridService.AllDebrid.title, DebridService.AllDebrid),
+    TorBox(DebridService.TorBox.title, DebridService.TorBox),
+    Gofile("Gofile"),
+    PixelDrain("PixelDrain"),
+    Datanodes("Datanodes"),
+    Mediafire("Mediafire"),
+    FuckingFast("FuckingFast"),
+    VikingFile("VikingFile"),
+    Rootz("Rootz"),
+    FileKeeper("FileKeeper"),
+    ArchiveOrg("Archive.org"),
 }
 
 /** The user's account with a debrid service, as far as the app knows. */
@@ -82,8 +107,24 @@ data class GameDownload(
     val failure: DownloadFailure? = null,
     /** With [DownloadFailure.NoSpace]: how much has to be freed. */
     val missingBytes: Long = 0,
+    val downloader: Downloader = Downloader.Torrent,
+    /** The link that failed, when the failure is about one. */
+    val failedLink: String? = null,
 ) {
-    enum class Status { Queued, WaitingForNetwork, FetchingDetails, Checking, Downloading, Unpacking, Paused, Completed, Failed }
+    enum class Status {
+        Queued,
+        WaitingForNetwork,
+        FetchingDetails,
+
+        /** Asking the hoster or debrid service for the files. A debrid service may have to get them first. */
+        Preparing,
+        Checking,
+        Downloading,
+        Unpacking,
+        Paused,
+        Completed,
+        Failed,
+    }
 }
 
 enum class DownloadFailure {
@@ -97,6 +138,26 @@ enum class DownloadFailure {
     /** The files couldn't be written. */
     Storage,
     Torrent,
+
+    /** The file is no longer there. */
+    LinkDead,
+
+    /** The hoster or service has the file but doesn't hand it over: a limit, a password, a fault of theirs. */
+    LinkRefused,
+
+    /** The debrid service doesn't take the token, or there's none. */
+    TokenRejected,
+
+    /** The debrid service wants a paid plan for this. */
+    NotPremium,
+
+    /** The debrid service is still getting the files itself. */
+    StillPreparing,
+    NeedsSignIn,
+    NeedsHydraCloud,
+
+    /** The hoster or service couldn't be reached, or kept breaking off. */
+    Connection,
 }
 
 sealed interface StartDownloadResult {
