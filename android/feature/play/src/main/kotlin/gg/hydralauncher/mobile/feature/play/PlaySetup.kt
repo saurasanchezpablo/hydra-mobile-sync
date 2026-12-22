@@ -7,7 +7,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -38,13 +37,17 @@ internal class PlaySetupStore @Inject constructor(@ApplicationContext context: C
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val state = MutableStateFlow(read())
 
+    /** Changes come from several threads: the last one made must also be the last one saved. */
+    private val lock = Any()
+
     val setups: StateFlow<Map<String, PlaySetup>> = state.asStateFlow()
 
     fun update(gameId: String, transform: (PlaySetup?) -> PlaySetup?) {
-        val next = state.updateAndGet { setups ->
-            transform(setups[gameId])?.let { setups + (gameId to it) } ?: setups
+        synchronized(lock) {
+            val changed = transform(state.value[gameId]) ?: return
+            state.value += gameId to changed
+            prefs.edit().putString(KEY_SETUPS, Json.encodeToString(state.value)).apply()
         }
-        prefs.edit().putString(KEY_SETUPS, Json.encodeToString(next)).apply()
     }
 
     private fun read(): Map<String, PlaySetup> = try {
