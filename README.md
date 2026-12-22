@@ -55,7 +55,8 @@ The apps are in testing.
 
 - Add your own download sources, kept in step with your hydra-server or Hydra Cloud; the app comes with none
 - See which downloads exist for a game, with their size, date and source
-- Download torrents to `Download/Hydra`, with pause, resume and a queue, and have zip, 7z and rar archives unpacked
+- Download torrents and file hoster links to `Download/Hydra`, with pause, resume and a queue, and have zip, 7z and rar archives unpacked
+- Use your Real-Debrid, Premiumize, AllDebrid or TorBox account for them; its token stays encrypted on the phone
 
 ## Repository
 

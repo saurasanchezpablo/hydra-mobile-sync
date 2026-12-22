@@ -2199,7 +2199,7 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - [x] Sections card: rows Account, Privacy (signed in only; `needsAccount`), Content, Hydra Classics, App (always) each with icon and chevron, dividers between -> `AppRoute.settingsSection(.account/.privacy/.content/.classics/.app)` — `SettingsScreen.kt:129-141`, `SettingsSectionScreen.kt:47-53`
 - [x] Section titles: Account, Privacy, Content, Hydra Classics (`settings_section_classics`), App; icons user, lock, eye, gamepad, info — `SettingsSectionScreen.kt:48-52`
 - [x] Spacing: sections card top padding 24dp when signed in, 8dp when signed out — `SettingsScreen.kt:131`
-- [ ] Downloads card above the sections card, signed in or not: rows "Downloads" (`settings_downloads`) and "Download sources" (`settings_download_sources`), 12dp under the cards above it (8dp when signed out), and the sections card then always 24dp below (not on iOS, see the downloads section) — `SettingsScreen.kt`
+- [ ] Downloads card above the sections card, signed in or not: rows "Downloads" (`settings_downloads`), "Download sources" (`settings_download_sources`) and "Debrid services" (`settings_debrid`), 12dp under the cards above it (8dp when signed out), and the sections card then always 24dp below (not on iOS, see the downloads section) — `SettingsScreen.kt`
 - [x] "Sign out" outline button (error-text color, log-out icon, 48dp) ALWAYS shown, even when signed out — `SettingsScreen.kt:142-161`
 - [x] Sign-out confirm alert: title "Are you sure?" (`settings_sign_out_title`), text "Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?" (`settings_sign_out_text`); buttons "Sign out" (error color, destructive) / "Cancel" (`settings_cancel`); dialog state survives rotation — `SettingsScreen.kt:167-187`
 - [x] Confirm calls `sessionRepository.signOut()` (ends session locally + server) and the app returns to onboarding automatically — `SettingsViewModel.kt:147-150`, `Repositories.kt:610`
@@ -2301,7 +2301,7 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
   ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead. HydraUI's `scrollToTopOnTabReselect(firstRow:)` does the same for any `List`, and replaces that reader when Settings adopts it.
 
 ## downloads (`feature/downloads`, `core/downloads`)
-Files: DownloadsScreen.kt, DownloadSourcesScreen.kt, DownloadOptionsScreen.kt, DownloadViewModels.kt, DownloadsNavigation.kt; the queue, the torrents and the unpacking are in `core/downloads`, the sources in `NetworkDownloadSourcesRepository.kt`.
+Files: DownloadsScreen.kt, DownloadSourcesScreen.kt, DownloadOptionsScreen.kt, DebridScreen.kt, DownloadViewModels.kt, DownloadsNavigation.kt; the queue, the torrents, the hosters, the debrid services and the unpacking are in `core/downloads`, the sources in `NetworkDownloadSourcesRepository.kt`, the debrid accounts in `NetworkDebridRepository.kt`.
 
 Not on iOS, on purpose: this fork offers downloads on Android only. Nothing below is a gap to close.
 
@@ -2312,11 +2312,20 @@ Not on iOS, on purpose: this fork offers downloads on Android only. Nothing belo
 
 ### Download options
 - [ ] Per game: title, size, date and source of the first 100 options; states for loading, error with "Try again", no sources, and nothing found. What the saved sources have shows first, and again once they're synced — `DownloadOptionsScreen.kt`, `DownloadViewModels.kt`
-- [ ] Options with only file hoster links are listed as "Not supported yet: file hosters only" and can't be tapped — `DownloadOptionsScreen.kt`
-- [ ] Tap -> notification permission from Android 13 (it can be refused), storage permission up to Android 10 (it can't), then the Downloads screen. The same torrent can't be added twice — `DownloadOptionsScreen.kt`, `DownloadQueue.kt`
+- [ ] Each option names what it can be downloaded with: Torrent, Gofile, PixelDrain, Datanodes, Mediafire, FuckingFast, VikingFile, Rootz, FileKeeper, Archive.org, or a debrid service that takes one of its links. One with only other hosters says so and can't be tapped — `DownloadLinks.kt`, `DownloadOptionsScreen.kt`
+- [ ] With one way to download an option, a tap starts it. With several, a sheet asks, with the best one chosen: a debrid service with a token that works, then the torrent, then the hosters. Those that need something first (a token, signing in for Datanodes, Hydra Cloud for VikingFile) are listed below with what they need — `Download.kt` (`offeredWays`), `DownloadOptionsScreen.kt`
+- [ ] Tap -> notification permission from Android 13 (it can be refused), storage permission up to Android 10 (it can't), then the Downloads screen. The same download can't be added twice, but one that failed can be started another way, which replaces it — `DownloadOptionsScreen.kt`, `DownloadQueue.kt`
 - [ ] Needs Android 9 and a 64-bit ARM processor; other phones see the options and a note, and can't start one — `DownloadQueue.kt`
 
+### Debrid services
+- [ ] Settings > Debrid services: Real-Debrid, Premiumize, AllDebrid and TorBox, each with what the service says of its token (works and until when it's paid, no paid plan, rejected, couldn't be asked), checked each time the screen opens; add, replace, remove after a confirmation, and a link to the page with the token. A token is only saved once its service accepts it — `DebridScreen.kt`, `NetworkDebridRepository.kt`
+- [ ] ⚠︎ Tokens are encrypted with a key from the Android Keystore, like the session, and only go to their own service: not to the logs, analytics, backups or any Hydra server. They stay after signing out, because they aren't part of the Hydra account — `DebridTokenStore.kt`, `DebridApis.kt`
+
 ### Downloads
+- [ ] ⚠︎ File hosters and debrid services: pause, resume, a lost connection and a new process go on where the file stopped, after checking that its last 64 KB are the same on the server; a server that can't do that, or a file that changed, starts that file again. An address that has run out is asked for again — `LinkDownloader.kt`
+- [ ] A debrid service that doesn't have a torrent yet gets it first ("is getting the files…", with progress). Other downloads go ahead meanwhile, and after 30 minutes it stops with a message — `DownloadQueue.kt`
+- [ ] A download that fails names the hoster or service and the link, and says what to do: link gone, refused, token rejected, no paid plan, sign in, Hydra Cloud, connection — `DownloadsScreen.kt`, `DownloadProblem.kt`
+- [ ] ⚠︎ Gofile and FuckingFast only answer a browser, so their page is opened in a hidden WebView — `WebPages.kt`, `Gofile.kt`, `FuckingFast.kt`
 - [ ] One download at a time, the rest queued in order; progress, speed, pause, resume, cancel, and delete files, the last two after a confirmation — `DownloadsScreen.kt`, `DownloadQueue.kt`
 - [ ] Mobile data off by default, one switch; without an allowed network the queue waits — `DownloadsScreen.kt`, `DownloadQueue.kt`
 - [ ] ⚠︎ Free space is checked before anything is written: what's left to download, plus as much again for archives, plus 512 MB. If it isn't there, the message says how much is missing — `DownloadQueue.kt`, `DownloadProblem.kt`
