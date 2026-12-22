@@ -2306,12 +2306,12 @@ Files: DownloadsScreen.kt, DownloadSourcesScreen.kt, DownloadOptionsScreen.kt, D
 Not on iOS, on purpose: this fork offers downloads on Android only. Nothing below is a gap to close.
 
 ### Download sources
-- [ ] Settings > Download sources: name, address and number of options of each source ("Hydra is matching it to games…" until it's ready, "Hydra couldn't read this source" if it failed), pull to refresh, add by address, remove after a confirmation. The app comes with none — `DownloadSourcesScreen.kt`
+- [ ] Settings > Download sources: name, address and number of options of each source ("Hydra is matching it to games…" until it's ready, "Hydra couldn't read this source" when Hydra says so, not when Hydra is down), pull to refresh, add by address, remove after a confirmation. The app comes with none — `DownloadSourcesScreen.kt`
 - [ ] Sources sync both ways with `profile/download-sources`: on the self-hosted server if one is set (never Hydra Cloud then, even if the server is down), else on Hydra Cloud with a subscription. With neither they stay on the device — `NetworkDownloadSourcesRepository.kt`, `SelfHostedServer.kt`
 - [ ] A source the account couldn't take yet stays on the device and is sent again on the next refresh; one removed on another device goes here too; signing out takes the account's sources away and keeps the device's own — `NetworkDownloadSourcesRepository.kt`
 
 ### Download options
-- [ ] Per game: title, size, date and source of the first 100 options; states for loading, error with "Try again", no sources, and nothing found — `DownloadOptionsScreen.kt`
+- [ ] Per game: title, size, date and source of the first 100 options; states for loading, error with "Try again", no sources, and nothing found. What the saved sources have shows first, and again once they're synced — `DownloadOptionsScreen.kt`, `DownloadViewModels.kt`
 - [ ] Options with only file hoster links are listed as "Not supported yet: file hosters only" and can't be tapped — `DownloadOptionsScreen.kt`
 - [ ] Tap -> notification permission from Android 13 (it can be refused), storage permission up to Android 10 (it can't), then the Downloads screen. The same torrent can't be added twice — `DownloadOptionsScreen.kt`, `DownloadQueue.kt`
 - [ ] Needs Android 9 and a 64-bit ARM processor; other phones see the options and a note, and can't start one — `DownloadQueue.kt`
@@ -2321,8 +2321,9 @@ Not on iOS, on purpose: this fork offers downloads on Android only. Nothing belo
 - [ ] Mobile data off by default, one switch; without an allowed network the queue waits — `DownloadsScreen.kt`, `DownloadQueue.kt`
 - [ ] ⚠︎ Free space is checked before anything is written: what's left to download, plus as much again for archives, plus 512 MB. If it isn't there, the message says how much is missing — `DownloadQueue.kt`, `DownloadProblem.kt`
 - [ ] ⚠︎ Goes on with the app closed, after it's killed and after a restart, with a progress notification: a user-initiated transfer job from Android 14, a foreground service before — `AndroidDownloadHost.kt`
+- [ ] ⚠︎ Finds people through the torrent's trackers and the DHT, also without a tracker. The app asks https trackers itself, because the torrent library can't check their certificates on a phone — `LibtorrentClient.kt`, `HttpsTrackers.kt`
 - [ ] ⚠︎ Leaves the torrent as soon as it's complete, so nothing is shared after that — `LibtorrentClient.kt`
-- [ ] Files go to `Download/Hydra/<game>`, where other apps can read them. zip, 7z and rar archives (split ones too) are unpacked there, and deleted only once that worked; one with a password or a fault stays, with a message — `DownloadQueue.kt`, `Unpacker.kt`
+- [ ] Files go to `Download/Hydra/<game>`, where other apps can read them. zip, 7z and rar archives (split ones too) are unpacked there, and deleted only once that worked; one with a password or a fault stays, with a message. With an `.exe` next to them they belong to the game or its installer, and nothing is unpacked — `DownloadQueue.kt`, `ArchiveSets.kt`, `Unpacker.kt`
 - [ ] ⚠︎ Names in torrents and archives can't lead out of the game's folder (`..`, absolute paths, links) — `SafePaths.kt`
 
 ## onboarding (`feature/onboarding`)
