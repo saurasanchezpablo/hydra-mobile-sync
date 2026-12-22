@@ -14,6 +14,10 @@ internal open class DownloadProblem(
     val link: String? = null,
 ) : IOException(failure.name, cause)
 
+internal fun linkDead(): Nothing = throw DownloadProblem(DownloadFailure.LinkDead)
+
+internal fun linkRefused(): Nothing = throw DownloadProblem(DownloadFailure.LinkRefused)
+
 internal val DebridException.failure: DownloadFailure
     get() = when (reason) {
         DebridException.Reason.Token -> DownloadFailure.TokenRejected

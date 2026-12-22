@@ -1,9 +1,9 @@
 package gg.hydralauncher.mobile.core.downloads.hosters
 
-import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.Web
-import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.downloads.linkDead
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.network.HydraJson
 import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
@@ -25,13 +25,13 @@ private class RootzFile(
 internal fun rootz(web: Web, site: HttpUrl = "https://www.rootz.so/".toHttpUrl()) = singleFile { link ->
     val id = link.idAfter("d")
     val address = site.newBuilder().addPathSegment("d").addPathSegment(id).build()
-    val token = rootzToken(web.open(Request.Builder().url(address)).orDead().text) ?: throw DownloadProblem(DownloadFailure.LinkRefused)
+    val token = rootzToken(web.open(Request.Builder().url(address)).orDead().text) ?: linkRefused()
     val ask = site.newBuilder().addPathSegments("api/files/download-by-short").addQueryParameter("shortId", id).build()
     val answer = web.open(Request.Builder().url(ask).header("Referer", address.toString()).header("X-Page-Token", token)).orDead()
     val file = HydraJson.decodeFromString<RootzReply>(answer.text).takeIf { it.success }?.data
-    val fileId = file?.fileId?.takeIf { it.isNotEmpty() } ?: throw DownloadProblem(DownloadFailure.LinkDead)
-    if (file.status !in setOf(null, "", "active")) throw DownloadProblem(DownloadFailure.LinkDead)
-    if (!file.downloadAllowed || file.passwordProtected) throw DownloadProblem(DownloadFailure.LinkRefused)
+    val fileId = file?.fileId?.takeIf { it.isNotEmpty() } ?: linkDead()
+    if (file.status !in setOf(null, "", "active")) linkDead()
+    if (!file.downloadAllowed || file.passwordProtected) linkRefused()
     FileAddress(site.newBuilder().addPathSegments("api/files/proxy-download").addPathSegment(fileId).build())
 }
 

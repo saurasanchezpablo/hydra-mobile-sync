@@ -5,6 +5,8 @@ import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.LinkSource
 import gg.hydralauncher.mobile.core.downloads.RemoteFile
 import gg.hydralauncher.mobile.core.downloads.Web
+import gg.hydralauncher.mobile.core.downloads.linkDead
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.downloads.toFileUrl
 import gg.hydralauncher.mobile.core.model.DownloadFailure
 import gg.hydralauncher.mobile.core.network.HydraJson
@@ -24,7 +26,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * Lists a folder through the API of GoFile's own site. That wants a guest account, and with each
+ * Lists a folder through the API of Gofile's own site. That wants a guest account, and with each
  * request a token that a script of the site makes, from a secret that changes with the site: so the
  * script runs in the site's page, in [pages].
  */
@@ -85,7 +87,7 @@ internal class Gofile(
 
     private fun address(file: Node): FileAddress {
         val url = file.link?.toFileUrl()?.takeIf { it.host == "gofile.io" || it.host.endsWith(".gofile.io") }
-        return FileAddress(url ?: throw DownloadProblem(DownloadFailure.LinkRefused), headersOf("Cookie", "accountToken=$guest"))
+        return FileAddress(url ?: linkRefused(), headersOf("Cookie", "accountToken=$guest"))
     }
 
     private suspend fun list(page: WebPage, id: String): List<Pair<String, Node>> {
@@ -102,8 +104,8 @@ internal class Gofile(
                     .addQueryParameter("sortField", "createTime").addQueryParameter("sortDirection", "-1")
                     .build()
                 val reply = ask(page, account, Request.Builder().url(url))
-                val node = HydraJson.decodeFromJsonElement<Node>(reply.data ?: throw DownloadProblem(DownloadFailure.LinkRefused))
-                if (!node.canAccess) throw DownloadProblem(DownloadFailure.LinkRefused)
+                val node = HydraJson.decodeFromJsonElement<Node>(reply.data ?: linkRefused())
+                if (!node.canAccess) linkRefused()
                 if (node.type == "file") found += node.name to node
                 for (child in node.children.values) {
                     val path = "$parent${child.name}"
@@ -118,7 +120,7 @@ internal class Gofile(
 
     private suspend fun createGuest(page: WebPage): String {
         val reply = ask(page, "", Request.Builder().url(api.newBuilder().addPathSegment("accounts").build()).post("".toRequestBody()))
-        return reply.data?.let { HydraJson.decodeFromJsonElement<Account>(it) }?.token?.ifEmpty { null } ?: throw DownloadProblem(DownloadFailure.LinkRefused)
+        return reply.data?.let { HydraJson.decodeFromJsonElement<Account>(it) }?.token?.ifEmpty { null } ?: linkRefused()
     }
 
     private suspend fun ask(page: WebPage, account: String, request: Request.Builder): Reply {
@@ -129,11 +131,11 @@ internal class Gofile(
         val reply = HydraJson.decodeFromString<Reply>(Web(web.client) { signature.userAgent }.open(request).text)
         return when (reply.status) {
             "ok" -> reply
-            "error-notFound" -> throw DownloadProblem(DownloadFailure.LinkDead)
-            "error-rateLimit" -> throw IOException("GoFile wants fewer requests")
+            "error-notFound" -> linkDead()
+            "error-rateLimit" -> throw IOException("Gofile wants fewer requests")
             // that's also what it says when it doesn't like the guest account or the script's token
             "error-notPremium", "error-wrongToken", "error-notAuthenticated", "error-token" -> throw GuestRefused()
-            else -> throw DownloadProblem(DownloadFailure.LinkRefused)
+            else -> linkRefused()
         }
     }
 
@@ -147,7 +149,7 @@ internal class Gofile(
             answer = run(script)
         }
         HydraJson.decodeFromString<Signature>(answer)
-    } ?: throw IOException("GoFile's page didn't load")
+    } ?: throw IOException("Gofile's page didn't load")
 
     private class GuestRefused : DownloadProblem(DownloadFailure.LinkRefused)
 

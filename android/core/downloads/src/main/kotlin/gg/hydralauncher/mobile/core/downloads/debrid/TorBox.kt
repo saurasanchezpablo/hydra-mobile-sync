@@ -1,12 +1,12 @@
 package gg.hydralauncher.mobile.core.downloads.debrid
 
-import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.LinkSource
 import gg.hydralauncher.mobile.core.downloads.NotReady
 import gg.hydralauncher.mobile.core.downloads.RemoteFile
+import gg.hydralauncher.mobile.core.downloads.linkDead
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.downloads.toFileUrl
-import gg.hydralauncher.mobile.core.model.DownloadFailure
 import gg.hydralauncher.mobile.core.network.HydraJson
 import gg.hydralauncher.mobile.core.network.debrid.TorBoxApi
 import gg.hydralauncher.mobile.core.network.debrid.torBox
@@ -26,7 +26,7 @@ internal class TorBox(private val api: TorBoxApi, private val token: suspend () 
     private val added = ConcurrentHashMap.newKeySet<String>()
 
     override suspend fun files(link: String): List<RemoteFile> {
-        val hash = infoHash(link) ?: throw DownloadProblem(DownloadFailure.LinkDead)
+        val hash = infoHash(link) ?: linkDead()
         val torrent = torBox { api.torrents(bearer()) }?.let { HydraJson.decodeFromJsonElement<List<TorBoxTorrentDto>>(it) }.orEmpty()
             .filter { it.hash.equals(hash, ignoreCase = true) }
             .maxByOrNull { it.isReady }
@@ -37,7 +37,7 @@ internal class TorBox(private val api: TorBoxApi, private val token: suspend () 
         }
         if (!torrent.isReady) {
             val state = torrent.state.orEmpty()
-            if ("failed" in state || "error" in state) throw DownloadProblem(DownloadFailure.LinkDead)
+            if ("failed" in state || "error" in state) linkDead()
             throw NotReady(torrent.progress)
         }
         return torrent.files.map { file -> RemoteFile(file.name, file.size) { address(torrent.id, file.id) } }
@@ -47,7 +47,7 @@ internal class TorBox(private val api: TorBoxApi, private val token: suspend () 
         // it takes no more than that; a torrent can have many small files
         delay(REQUEST_PAUSE)
         val link = torBox { api.link(bearer(), token(), torrent, file) }?.jsonPrimitive?.contentOrNull
-        return FileAddress(link?.toFileUrl() ?: throw DownloadProblem(DownloadFailure.LinkRefused))
+        return FileAddress(link?.toFileUrl() ?: linkRefused())
     }
 
     private val TorBoxTorrentDto.isReady: Boolean get() = finished && present

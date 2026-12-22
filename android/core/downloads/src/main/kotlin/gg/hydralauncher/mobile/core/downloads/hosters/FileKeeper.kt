@@ -1,9 +1,9 @@
 package gg.hydralauncher.mobile.core.downloads.hosters
 
-import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.Web
-import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.downloads.linkDead
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import okhttp3.Cookie
@@ -26,15 +26,15 @@ internal fun fileKeeper(web: Web, site: HttpUrl = "https://filekeeper.net/".toHt
             if (next.host != site.host) return Web.Page(page.code, "", next, page.headers)
             page = web.open(Request.Builder().url(next), client)
         }
-        throw DownloadProblem(DownloadFailure.LinkRefused)
+        linkRefused()
     }
 
-    val address = link.toHttpUrlOrNull() ?: throw DownloadProblem(DownloadFailure.LinkDead)
+    val address = link.toHttpUrlOrNull() ?: linkDead()
     val page = open(Request.Builder().url(address))
-    if (page.url.host != site.host) throw DownloadProblem(DownloadFailure.LinkRefused)
+    if (page.url.host != site.host) linkRefused()
     val html = page.orDead().text
     fun field(name: String) = Regex("""data-$name="([^"]*)"""").find(html)?.groupValues?.get(1).orEmpty()
-    if (field("code").isEmpty() || field("has-password") == "true" || field("has-captcha") == "true") throw DownloadProblem(DownloadFailure.LinkRefused)
+    if (field("code").isEmpty() || field("has-password") == "true" || field("has-captcha") == "true") linkRefused()
     delay((field("countdown").trim().toDoubleOrNull() ?: 0.0).coerceIn(0.0, MAX_COUNTDOWN).seconds)
 
     val form = FormBody.Builder()
@@ -46,7 +46,7 @@ internal fun fileKeeper(web: Web, site: HttpUrl = "https://filekeeper.net/".toHt
         .add("down_direct", "1")
         .build()
     val file = open(Request.Builder().url(page.url).header("Referer", page.url.toString()).post(form)).url
-    if (file.host == site.host || file.scheme != site.scheme) throw DownloadProblem(DownloadFailure.LinkRefused)
+    if (file.host == site.host || file.scheme != site.scheme) linkRefused()
     FileAddress(file)
 }
 

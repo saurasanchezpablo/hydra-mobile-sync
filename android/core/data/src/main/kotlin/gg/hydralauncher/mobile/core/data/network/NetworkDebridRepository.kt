@@ -44,7 +44,9 @@ internal class NetworkDebridRepository @Inject constructor(
         // who has a token is all it needs to know until one is used
         scope.launch(Dispatchers.IO) {
             for (service in DebridService.entries) {
-                if (attemptResult { tokens.read(service) }.getOrDefault("") != null) show(DebridAccount(service, State.Unknown))
+                // one that can't be read right now is still there
+                val hasToken = attemptResult { tokens.read(service) != null }.getOrDefault(true)
+                if (hasToken) show(DebridAccount(service, State.Unknown))
             }
         }
     }

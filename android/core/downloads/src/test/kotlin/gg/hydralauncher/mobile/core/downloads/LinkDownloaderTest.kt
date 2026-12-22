@@ -86,7 +86,8 @@ class LinkDownloaderTest {
     private fun downloader(source: LinkSource) =
         LinkDownloader(Web(OkHttpClient()) { "test browser" }, mapOf(Downloader.Gofile to source), pause = { Duration.ZERO })
 
-    private fun download(source: LinkSource, vararg links: String = arrayOf(LINK)) = downloader(source).download(Downloader.Gofile, links.toList(), state, folder)
+    private fun download(source: LinkSource, vararg links: String = arrayOf(LINK)) =
+        downloader(source).download(Downloader.Gofile, links.toList(), state, folder)
 
     private fun test(block: suspend () -> Unit) = runBlocking(Dispatchers.IO) { withTimeout(20_000) { block() } }
 
@@ -99,7 +100,8 @@ class LinkDownloaderTest {
 
     private fun assertDownloaded(name: String = "game.zip", expected: ByteArray = content) = assertArrayEquals(expected, File(folder, name).readBytes())
 
-    private fun starts(path: String = "/game.zip") = requests.filter { it.first == path }.map { it.second?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0 }
+    private fun starts(path: String = "/game.zip") =
+        requests.filter { it.first == path }.map { it.second?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0 }
 
     @Test
     fun aConnectionThatKeepsBreakingOnlyCostsWhatWasLost() = test {
@@ -255,7 +257,8 @@ class LinkDownloaderTest {
         contents["/x"] = byteArrayOf(1)
         twist = { _, answer -> answer.setHeader("Content-Disposition", """attachment; filename="../../../evil.sh"""") }
         download({ listOf(RemoteFile(null, null) { address("/x") }) }).toList()
-        download({ listOf(RemoteFile("Game/../../a.bin", 1) { address("/x") }, RemoteFile("Game/sub/b.bin", 1) { address("/x") }) }, "https://hoster.example/2").toList()
+        val outside = LinkSource { listOf(RemoteFile("Game/../../a.bin", 1) { address("/x") }, RemoteFile("Game/sub/b.bin", 1) { address("/x") }) }
+        download(outside, "https://hoster.example/2").toList()
         assertEquals(setOf("evil.sh", "a.bin", "sub/b.bin"), folder.walkTopDown().filter { it.isFile }.map { it.relativeTo(folder).path }.toSet())
         assertEquals(setOf("Game", "state"), base.list()!!.toSet())
     }

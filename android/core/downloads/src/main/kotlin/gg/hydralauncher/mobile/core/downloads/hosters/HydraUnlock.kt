@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.downloads.hosters
 
 import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.downloads.toFileUrl
 import gg.hydralauncher.mobile.core.model.DownloadFailure
 import gg.hydralauncher.mobile.core.network.HydraApi
@@ -20,7 +21,7 @@ internal fun vikingFile(api: HydraApi) = singleFile { link ->
 }
 
 private suspend fun unlocked(refused: DownloadFailure, unlock: suspend () -> UnlockedLinkDto): FileAddress = try {
-    FileAddress(unlock().link?.toFileUrl() ?: throw DownloadProblem(DownloadFailure.LinkRefused))
+    FileAddress(unlock().link?.toFileUrl() ?: linkRefused())
 } catch (error: HttpException) {
     throw when (error.code()) {
         401 -> DownloadProblem(DownloadFailure.NeedsSignIn, cause = error)

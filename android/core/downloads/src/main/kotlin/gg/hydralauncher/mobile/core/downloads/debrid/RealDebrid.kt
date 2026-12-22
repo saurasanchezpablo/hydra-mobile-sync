@@ -1,12 +1,12 @@
 package gg.hydralauncher.mobile.core.downloads.debrid
 
-import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.LinkSource
 import gg.hydralauncher.mobile.core.downloads.NotReady
 import gg.hydralauncher.mobile.core.downloads.RemoteFile
+import gg.hydralauncher.mobile.core.downloads.linkDead
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.downloads.toFileUrl
-import gg.hydralauncher.mobile.core.model.DownloadFailure
 import gg.hydralauncher.mobile.core.network.debrid.DebridException
 import gg.hydralauncher.mobile.core.network.debrid.RealDebridApi
 import gg.hydralauncher.mobile.core.network.debrid.realDebrid
@@ -27,7 +27,7 @@ internal class RealDebrid(private val api: RealDebridApi, private val token: sus
             "downloaded" -> Unit
             in Failed -> {
                 torrents.values.remove(torrent.id)
-                throw DownloadProblem(DownloadFailure.LinkDead)
+                linkDead()
             }
             "waiting_files_selection" -> {
                 realDebrid { api.selectFiles(bearer(), torrent.id) }
@@ -47,12 +47,14 @@ internal class RealDebrid(private val api: RealDebridApi, private val token: sus
 
     /** The user's torrent for [magnet] that has every file, or a new one. */
     private suspend fun torrent(magnet: String): RealDebridTorrentDto {
-        val hash = infoHash(magnet) ?: throw DownloadProblem(DownloadFailure.LinkDead)
+        val hash = infoHash(magnet) ?: linkDead()
         torrents[hash]?.let { id -> info(id)?.let { return it } }
         val known = realDebrid { api.torrents(bearer()).let { if (it.isSuccessful) it.body() else throw HttpException(it) } }.orEmpty()
             .filter { it.hash.equals(hash, ignoreCase = true) && it.status !in Failed }
             .sortedByDescending { it.status == "downloaded" }
-            .firstNotNullOfOrNull { listed -> info(listed.id)?.takeIf { it.status == "waiting_files_selection" || it.files.all { file -> file.selected == 1 } } }
+            .firstNotNullOfOrNull { listed ->
+                info(listed.id)?.takeIf { it.status == "waiting_files_selection" || it.files.all { file -> file.selected == 1 } }
+            }
         val torrent = known ?: realDebrid { api.torrent(bearer(), api.addMagnet(bearer(), magnet).id) }
         torrents[hash] = torrent.id
         return torrent
@@ -67,7 +69,7 @@ internal class RealDebrid(private val api: RealDebridApi, private val token: sus
 
     private suspend fun unlock(link: String): FileAddress {
         val file = realDebrid { api.unrestrict(bearer(), link) }
-        return FileAddress(file.download.toFileUrl() ?: throw DownloadProblem(DownloadFailure.LinkRefused), name = file.filename)
+        return FileAddress(file.download.toFileUrl() ?: linkRefused(), name = file.filename)
     }
 
     private suspend fun bearer() = "Bearer ${token()}"

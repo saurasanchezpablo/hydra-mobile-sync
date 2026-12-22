@@ -1,12 +1,12 @@
 package gg.hydralauncher.mobile.core.downloads.debrid
 
-import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.LinkSource
 import gg.hydralauncher.mobile.core.downloads.NotReady
 import gg.hydralauncher.mobile.core.downloads.RemoteFile
+import gg.hydralauncher.mobile.core.downloads.linkDead
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.downloads.toFileUrl
-import gg.hydralauncher.mobile.core.model.DownloadFailure
 import gg.hydralauncher.mobile.core.network.HydraJson
 import gg.hydralauncher.mobile.core.network.debrid.AllDebridApi
 import gg.hydralauncher.mobile.core.network.debrid.allDebrid
@@ -29,7 +29,7 @@ internal class AllDebrid(private val api: AllDebridApi, private val token: suspe
         if (!added.ready) {
             val magnet = allDebrid { api.magnet(bearer(), added.id) }.magnet()
             if (magnet.statusCode < READY) throw NotReady(if (magnet.size > 0) magnet.downloaded.toFloat() / magnet.size else null)
-            if (magnet.statusCode > READY) throw DownloadProblem(DownloadFailure.LinkDead)
+            if (magnet.statusCode > READY) linkDead()
         }
         val files = mutableListOf<RemoteFile>()
         fun add(node: AllDebridNodeDto, parent: String) {
@@ -48,7 +48,7 @@ internal class AllDebrid(private val api: AllDebridApi, private val token: suspe
             // asking for the link again gives the same wait, not a new one
             if (file.status == 1) throw NotReady()
         }
-        return FileAddress(file.link?.toFileUrl() ?: throw DownloadProblem(DownloadFailure.LinkRefused))
+        return FileAddress(file.link?.toFileUrl() ?: linkRefused())
     }
 
     /** The one magnet in an answer: in a list, in an object by number, or by itself. */
@@ -57,7 +57,7 @@ internal class AllDebrid(private val api: AllDebridApi, private val token: suspe
             is JsonArray -> magnets.firstOrNull()
             is JsonObject -> if ("id" in magnets) magnets else magnets.values.firstOrNull()
             else -> null
-        } ?: throw DownloadProblem(DownloadFailure.LinkRefused)
+        } ?: linkRefused()
         return HydraJson.decodeFromJsonElement<AllDebridMagnetDto>(magnet).also { found -> found.error?.let { throw it.toException() } }
     }
 

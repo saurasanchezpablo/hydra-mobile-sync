@@ -1,9 +1,9 @@
 package gg.hydralauncher.mobile.core.downloads.hosters
 
-import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
+import gg.hydralauncher.mobile.core.downloads.linkDead
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.downloads.toFileUrl
-import gg.hydralauncher.mobile.core.model.DownloadFailure
 import gg.hydralauncher.mobile.core.network.HydraJson
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
@@ -17,15 +17,16 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Its pages are behind a check that only a browser gets through, so this presses the download button in one. */
 internal fun fuckingFast(pages: WebPages) = singleFile { link ->
-    val url = link.toHttpUrlOrNull()?.takeIf { it.pathSegments.first().isNotEmpty() } ?: throw DownloadProblem(DownloadFailure.LinkDead)
-    val button = JsonPrimitive(HttpUrl.Builder().scheme("https").host(url.host).addPathSegments("f/").addPathSegment(url.pathSegments.first()).addPathSegment("go").build().encodedPath)
+    val url = link.toHttpUrlOrNull()?.takeIf { it.pathSegments.first().isNotEmpty() } ?: linkDead()
+    val go = HttpUrl.Builder().scheme("https").host(url.host).addPathSegment("f").addPathSegment(url.pathSegments.first()).addPathSegment("go").build()
+    val button = JsonPrimitive(go.encodedPath)
     val answer = pages.open(url.newBuilder().fragment(null).build().toString()) { page ->
         withTimeoutOrNull(TIMEOUT) {
             while (true) {
                 when (page.run(state(button))) {
                     "\"ready\"" -> break
-                    "\"gone\"" -> throw DownloadProblem(DownloadFailure.LinkDead)
-                    "\"limit\"" -> throw DownloadProblem(DownloadFailure.LinkRefused)
+                    "\"gone\"" -> linkDead()
+                    "\"limit\"" -> linkRefused()
                 }
                 delay(POLL)
             }
@@ -40,7 +41,7 @@ internal fun fuckingFast(pages: WebPages) = singleFile { link ->
     } ?: throw IOException("The FuckingFast page didn't load")
     if (answer.status == 0) throw IOException("The FuckingFast page couldn't ask for the file")
     val file = answer.redirect?.toFileUrl()?.takeIf { file -> Sites.any { file.host == it || file.host.endsWith(".$it") } }
-    FileAddress(file ?: throw DownloadProblem(DownloadFailure.LinkRefused))
+    FileAddress(file ?: linkRefused())
 }
 
 @Serializable

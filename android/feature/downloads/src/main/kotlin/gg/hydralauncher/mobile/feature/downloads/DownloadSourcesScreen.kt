@@ -162,7 +162,13 @@ private fun AddSourceDialog(adding: Boolean, error: AddSourceResult?, onAdd: (St
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.sources_add_text), style = MaterialTheme.typography.bodyMedium)
-                DialogField(value = url, onValueChange = { url = it }, enabled = !adding, hint = stringResource(R.string.sources_url_hint), keyboardType = KeyboardType.Uri)
+                DialogField(
+                    value = url,
+                    onValueChange = { url = it },
+                    enabled = !adding,
+                    hint = stringResource(R.string.sources_url_hint),
+                    keyboardType = KeyboardType.Uri,
+                )
                 val message = when (error) {
                     AddSourceResult.InvalidUrl -> R.string.sources_invalid_url
                     AddSourceResult.AlreadyAdded -> R.string.sources_already_added

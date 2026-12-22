@@ -224,7 +224,11 @@ private fun WaySheet(ways: List<OfferedWay>, onDownload: (DownloadWay) -> Unit, 
             Column(Modifier.selectableGroup()) {
                 usable.forEach { (way) ->
                     val isChosen = way == chosen
-                    WayRow(way, HydraIcons.Check.takeIf { isChosen }, Modifier.selectable(selected = isChosen, role = Role.RadioButton, onClick = { chosen = way }))
+                    WayRow(
+                        way = way,
+                        icon = HydraIcons.Check.takeIf { isChosen },
+                        modifier = Modifier.selectable(selected = isChosen, role = Role.RadioButton, onClick = { chosen = way }),
+                    )
                 }
             }
             others.forEach { (way, need) ->

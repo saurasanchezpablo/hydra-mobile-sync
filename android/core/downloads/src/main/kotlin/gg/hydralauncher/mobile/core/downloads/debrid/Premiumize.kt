@@ -5,6 +5,7 @@ import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.LinkSource
 import gg.hydralauncher.mobile.core.downloads.NotReady
 import gg.hydralauncher.mobile.core.downloads.RemoteFile
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.downloads.toFileUrl
 import gg.hydralauncher.mobile.core.model.DownloadFailure
 import gg.hydralauncher.mobile.core.network.debrid.DebridException
@@ -29,7 +30,7 @@ internal class Premiumize(private val api: PremiumizeApi, private val token: sus
             RemoteFile(file.path, file.size) {
                 val address = known ?: contents(link).firstOrNull { it.path == file.path }?.link
                 known = null
-                FileAddress(address?.toFileUrl() ?: throw DownloadProblem(DownloadFailure.LinkRefused))
+                FileAddress(address?.toFileUrl() ?: linkRefused())
             }
         }
     }

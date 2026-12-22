@@ -87,7 +87,8 @@ class DebridSourcesTest {
         answers["POST /unrestrict/link"] = 200 to """{"id":"X","filename":"b.rar","filesize":20,"chunks":16,"download":"https://1.download.real-debrid.com/d/X/b.rar"}"""
         assertEquals("https://1.download.real-debrid.com/d/X/b.rar", files[1].url())
         assertEquals("link=https%3A%2F%2Freal-debrid.com%2Fd%2F2", bodies.last())
-        assertEquals("added once, and looked up once", listOf(1, 1), listOf("POST /torrents/addMagnet", "GET /torrents").map { call -> calls.count { it == call } })
+        val counts = listOf("POST /torrents/addMagnet", "GET /torrents").map { call -> calls.count { it == call } }
+        assertEquals("added once, and looked up once", listOf(1, 1), counts)
     }
 
     @Test
@@ -116,7 +117,8 @@ class DebridSourcesTest {
         // and hosters' links go straight through
         assertEquals(1, source.found("https://1fichier.com/?aaaa").size)
         answers["POST /unrestrict/link"] = 503 to """{"error":"unavailable_file","error_code":24}"""
-        assertEquals(DebridException.Reason.Gone, assertThrows(DebridException::class.java) { source.found("https://1fichier.com/?aaaa").single().url() }.reason)
+        val gone = assertThrows(DebridException::class.java) { source.found("https://1fichier.com/?aaaa").single().url() }
+        assertEquals(DebridException.Reason.Gone, gone.reason)
     }
 
     @Test
@@ -196,7 +198,12 @@ class DebridSourcesTest {
     @Test
     fun aTokenTheyDontTakeIsTheUsersToFix() {
         val apis = apis()
-        val sources = listOf(RealDebrid(apis.realDebrid) { "x" }, AllDebrid(apis.allDebrid) { "x" }, Premiumize(apis.premiumize) { "x" }, TorBox(apis.torBox) { "x" })
+        val sources = listOf(
+            RealDebrid(apis.realDebrid) { "x" },
+            AllDebrid(apis.allDebrid) { "x" },
+            Premiumize(apis.premiumize) { "x" },
+            TorBox(apis.torBox) { "x" },
+        )
         answers["GET /torrents"] = 401 to """{"error":"bad_token","error_code":8}"""
         answers["POST /v4/magnet/upload"] = 200 to """{"status":"error","error":{"code":"AUTH_BAD_APIKEY","message":"The auth apikey is invalid"}}"""
         answers["POST /transfer/directdl"] = 200 to """{"status":"error","message":"Not logged in.","code":"authentication_failed"}"""

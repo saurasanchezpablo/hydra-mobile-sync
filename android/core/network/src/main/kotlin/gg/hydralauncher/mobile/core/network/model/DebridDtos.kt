@@ -31,10 +31,10 @@ data class RealDebridTorrentDto(
 data class RealDebridFileDto(val path: String = "", val bytes: Long = 0, val selected: Int = 0)
 
 @Serializable
-data class RealDebridLinkDto(val filename: String? = null, val filesize: Long = 0, val download: String = "")
+data class RealDebridLinkDto(val filename: String? = null, val download: String = "")
 
 @Serializable
-data class RealDebridErrorDto(val error: String? = null, @SerialName("error_code") val code: Int? = null)
+data class RealDebridErrorDto(@SerialName("error_code") val code: Int? = null)
 
 /** AllDebrid answers 200 to everything and says in here how it went. */
 @Serializable
@@ -103,9 +103,6 @@ data class TorBoxReplyDto(val success: Boolean = false, val error: String? = nul
 
 @Serializable
 data class TorBoxUserDto(@SerialName("premium_expires_at") val premiumExpiresAt: String? = null)
-
-@Serializable
-data class TorBoxAddedDto(@SerialName("torrent_id") val id: Long? = null)
 
 @Serializable
 data class TorBoxTorrentDto(

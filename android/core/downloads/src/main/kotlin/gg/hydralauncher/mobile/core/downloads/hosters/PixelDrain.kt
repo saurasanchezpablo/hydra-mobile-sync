@@ -1,11 +1,10 @@
 package gg.hydralauncher.mobile.core.downloads.hosters
 
-import gg.hydralauncher.mobile.core.downloads.DownloadProblem
 import gg.hydralauncher.mobile.core.downloads.FileAddress
 import gg.hydralauncher.mobile.core.downloads.LinkSource
 import gg.hydralauncher.mobile.core.downloads.RemoteFile
 import gg.hydralauncher.mobile.core.downloads.Web
-import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.downloads.linkRefused
 import gg.hydralauncher.mobile.core.network.HydraJson
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,7 +28,7 @@ internal class PixelDrain(private val web: Web, private val site: HttpUrl = "htt
         val file = site.newBuilder().addPathSegments("api/file").addPathSegment(link.idAfter("u")).build()
         val page = web.open(Request.Builder().url(file.newBuilder().addPathSegment("info").build())).orDead()
         val info = HydraJson.decodeFromString<Info>(page.text)
-        if (!info.availability.isNullOrEmpty() || !info.canDownload) throw DownloadProblem(DownloadFailure.LinkRefused)
+        if (!info.availability.isNullOrEmpty() || !info.canDownload) linkRefused()
         return listOf(RemoteFile(info.name, info.size) { FileAddress(file.newBuilder().addQueryParameter("download", null).build()) })
     }
 }
