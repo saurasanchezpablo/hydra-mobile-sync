@@ -19,6 +19,7 @@ import gg.hydralauncher.mobile.core.data.network.ConnectivityNetworkMonitor
 import gg.hydralauncher.mobile.core.data.network.NetworkCatalogueRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkChatRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkCloudRepository
+import gg.hydralauncher.mobile.core.data.network.NetworkDownloadSourcesRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkFriendsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkLeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.network.NetworkLibraryRepository
@@ -34,6 +35,7 @@ import gg.hydralauncher.mobile.core.data.repository.CatalogueRepository
 import gg.hydralauncher.mobile.core.data.repository.ChatRepository
 import gg.hydralauncher.mobile.core.data.repository.CloudRepository
 import gg.hydralauncher.mobile.core.data.repository.DisplayPreferencesRepository
+import gg.hydralauncher.mobile.core.data.repository.DownloadSourcesRepository
 import gg.hydralauncher.mobile.core.data.repository.FriendsRepository
 import gg.hydralauncher.mobile.core.data.repository.LeaderboardsRepository
 import gg.hydralauncher.mobile.core.data.repository.LibraryRepository
@@ -55,7 +57,7 @@ import gg.hydralauncher.mobile.core.network.auth.AuthTokenSource
 /**
  * Everything comes from the Hydra API. [SessionManager] holds the session and signs API calls
  * as [AuthTokenSource]; account data (library, friends, your profile, settings) follows it.
- * Recent searches stay on the device.
+ * Recent searches stay on the device, and so do download sources without a server or Hydra Cloud.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -77,6 +79,7 @@ internal abstract class DataModule {
     @Binds abstract fun leaderboards(impl: NetworkLeaderboardsRepository): LeaderboardsRepository
     @Binds abstract fun cloud(impl: NetworkCloudRepository): CloudRepository
     @Binds abstract fun selfHosted(impl: NetworkSelfHostedRepository): SelfHostedRepository
+    @Binds abstract fun downloadSources(impl: NetworkDownloadSourcesRepository): DownloadSourcesRepository
     @Binds abstract fun recompilations(impl: NetworkRecompilationsRepository): RecompilationsRepository
     @Binds abstract fun session(impl: SessionManager): SessionRepository
     @Binds abstract fun authTokens(impl: SessionManager): AuthTokenSource
