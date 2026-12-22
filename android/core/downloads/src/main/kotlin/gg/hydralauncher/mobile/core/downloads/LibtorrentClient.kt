@@ -9,10 +9,13 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.libtorrent4j.AddTorrentParams
@@ -117,14 +120,21 @@ internal class LibtorrentClient(private val settings: SettingsPack.() -> Unit) :
     }
 
     /** Adds the torrent for as long as [block] runs. */
-    private suspend inline fun <T> withTorrent(params: AddTorrentParams, block: (TorrentHandle) -> T): T {
+    private suspend fun <T> withTorrent(params: AddTorrentParams, block: suspend (TorrentHandle) -> T): T = coroutineScope {
         val session = session()
         val error = error_code()
         val handle = TorrentHandle(session.swig().add_torrent(params.swig(), error))
         if (error.failed()) throw DownloadProblem(DownloadFailure.Torrent, cause = IOException(error.message()))
+        val search = launch {
+            // the engine asks the DHT when a torrent is added, and then not for 15 minutes; this soon
+            // after the start there was nobody to ask yet
+            while (session.dhtNodes() == 0L) delay(POLL_MS)
+            handle.forceDHTAnnounce()
+        }
         try {
-            return block(handle)
+            block(handle)
         } finally {
+            withContext(NonCancellable) { search.cancelAndJoin() }
             session.remove(handle)
         }
     }
