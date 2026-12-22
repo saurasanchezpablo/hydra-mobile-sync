@@ -157,6 +157,15 @@ class DownloadSourcesRepositoryTest {
     }
 
     @Test
+    fun aSourceTheAccountNeverGotCanGoWithoutTheServer() = test {
+        listFails = true
+        val repository = repository()
+        assertEquals(AddSourceResult.AddedOnDeviceOnly, repository.add(A))
+        assertTrue(repository.remove(repository.awaitUrls(A).single()))
+        repository.awaitUrls()
+    }
+
+    @Test
     fun aSourceHydraCantReadIsNotMatching() = test {
         // one it refuses, and one it takes but says nothing about
         listed += listOf(BROKEN, UNKNOWN)

@@ -129,7 +129,7 @@ internal class NetworkDownloadSourcesRepository(
             if (store() != null) api.deleteProfileDownloadSource(id = match.id.orEmpty(), url = match.url)
         }
         val gone = (removed.exceptionOrNull() as? HttpException)?.code() == HTTP_NOT_FOUND
-        if (removed.isFailure && !gone) return false
+        if (removed.isFailure && !gone && match.owner != null) return false
         save(current() - match)
         true
     }

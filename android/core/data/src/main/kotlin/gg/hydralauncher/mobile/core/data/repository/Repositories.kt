@@ -502,7 +502,7 @@ interface DownloadSourcesRepository {
 
     suspend fun add(url: String): AddSourceResult
 
-    /** False when the account's server couldn't remove it: the source then stays. */
+    /** False when it's in the account and couldn't be removed there: the source then stays. */
     suspend fun remove(source: DownloadSource): Boolean
 
     /** What the sources offer for [gameId], newest first, with the ones the app can't download yet last. */
