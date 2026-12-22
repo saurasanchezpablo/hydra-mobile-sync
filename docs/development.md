@@ -32,7 +32,7 @@ Push and Crashlytics need `android/app/google-services.json` (gitignored) from t
 
 ### The save engine
 
-`android/core/saves/rust` keeps the saves of games played on the phone in step with the PC. What it does is the desktop launcher's own code, so both read and write the same snapshots: `fetch-desktop.sh` gets it from one commit of [GameOneDev/hydra](https://github.com/GameOneDev/hydra) and applies the few changes in `desktop.patch`. Gradle does all of this. The first build takes several minutes, later ones only when something in `rust/` changed. Unit tests don't need it.
+`android/core/saves/rust` keeps the saves of games played on the phone in step with the PC. It runs the desktop launcher's own code, so both read and write the same snapshots: `fetch-desktop.sh` gets it from one commit of [GameOneDev/hydra](https://github.com/GameOneDev/hydra) and applies the few changes in `desktop.patch`. Gradle does all of this. The first build takes several minutes, later ones only when something in `rust/` changed. Unit tests don't need it.
 
 `./test.sh` in that folder tests it against a real [hydra-server](https://github.com/GameOneDev/hydra-server), also at one commit, which it builds and starts itself. It needs Node too.
 

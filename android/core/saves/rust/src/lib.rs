@@ -9,6 +9,7 @@
 
 mod jni_bridge;
 
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -31,6 +32,9 @@ pub const UNSUPPORTED: &str = "unsupported";
 pub const NO_PREFIX: &str = "no_prefix";
 /// A save would be read from or written to somewhere that isn't the game's.
 pub const OUTSIDE: &str = "outside_game_folders";
+
+/// The files the sync under way may replace, each with the hash of its new content.
+const REPLACING: &str = "phoneFilesBeingReplaced";
 
 /// The app only hands over a token that is still valid, and is the only one to renew it.
 const NEVER_RENEW_SECONDS: f64 = 24.0 * 60.0 * 60.0;
@@ -125,6 +129,8 @@ impl Saves {
     }
 
     fn run(&self, request: &Request) -> Result<SyncResult> {
+        // before anything that needs a connection: the game starts without one too
+        self.undo_unfinished_restore()?;
         self.connect(request)?;
         let game = GameId::new(&request.shop, &request.object_id);
         if !hydra_core::self_hosted::cloud_saves::supports_v2(&game.shop, false) {
@@ -144,16 +150,11 @@ impl Saves {
                 "winePrefixPath": request.prefix,
             }),
         )?;
-        self.check_folders(&game, request)
-            .and_then(|()| self.sync_step(&game, request.step))
-            .map_err(|error| {
-                // Not every error says that the connection was lost.
-                if error.transport || !reachable() {
-                    Error::new(OFFLINE)
-                } else {
-                    error
-                }
-            })
+        let replacing = self.check_folders(&game, request).map_err(offline_or)?;
+        self.ctx.db.put(REPLACING, &replacing)?;
+        let result = self.sync_step(&game, request.step).map_err(offline_or);
+        self.undo_unfinished_restore()?;
+        result
     }
 
     fn sync_step(&self, game: &GameId, step: Step) -> Result<SyncResult> {
@@ -194,8 +195,9 @@ impl Saves {
 
     /// Looks at every file a sync would read, write or delete before it starts. The engine only
     /// follows the save rules it knows and keeps to each rule's folder; this also refuses a rule,
-    /// or a link inside that folder, that leads out of the game's own folders.
-    fn check_folders(&self, game: &GameId, request: &Request) -> Result<()> {
+    /// or a link inside that folder, that leads out of the game's own folders. Returns the files
+    /// that differ from the server's, with the server's hashes.
+    fn check_folders(&self, game: &GameId, request: &Request) -> Result<Vec<(PathBuf, String)>> {
         let ctx = &self.ctx;
         let prefix = Path::new(&request.prefix);
         let allowed: Vec<PathBuf> = [
@@ -220,36 +222,80 @@ impl Saves {
             Direction::Bidirectional,
             Default::default(),
         )?;
-        let targets: Vec<PathBuf> = match &analysis.remote_manifest {
-            Some(manifest) => restore_plan::resolve_targets(
-                ctx,
-                manifest,
-                Some(&context.path_context),
-                None,
-                None,
-            )?
-            .actions
-            .iter()
-            .map(|action| PathBuf::from(&action.target_path))
-            .collect(),
+        let targets = match &analysis.remote_manifest {
+            Some(manifest) => {
+                restore_plan::resolve_targets(
+                    ctx,
+                    manifest,
+                    Some(&context.path_context),
+                    None,
+                    None,
+                )?
+                .actions
+            }
             None => Vec::new(),
         };
-        let local = analysis
-            .local
-            .source_files
-            .iter()
-            .map(|file| Path::new(&file.absolute_path));
+        let local = analysis.local.source_files.iter();
         if !targets
             .iter()
-            .map(PathBuf::as_path)
-            .chain(local)
+            .map(|target| Path::new(&target.target_path))
+            .chain(local.map(|file| Path::new(&file.absolute_path)))
             .all(is_inside)
         {
             return Err(Error::new(OUTSIDE));
         }
-        targets
+        Ok(targets
+            .into_iter()
+            .filter(|target| target.action != "skip-identical")
+            .map(|target| (target.target_path.into(), target.file.hash))
+            .collect())
+    }
+
+    /// A restore first writes every new file next to its place, then moves each old one aside and
+    /// the new one in, and removes the old ones at the end. If the app was killed before the last
+    /// new file was in, this puts all the old ones back, so the game never finds a mix. A file the
+    /// game has written since then stays. The engine only looks after a file when it restores that
+    /// same one again.
+    fn undo_unfinished_restore(&self) -> Result<()> {
+        let db = &self.ctx.db;
+        let replacing: Vec<(PathBuf, String)> = db.get(REPLACING).unwrap_or_default();
+        let files: Vec<_> = replacing
             .iter()
-            .try_for_each(|target| undo_interrupted_restore(target))
+            .filter_map(|(file, hash)| {
+                // the engine's names (`cloud_save/restore/artifacts.rs`)
+                let id = Sha256::digest(real_path(file)?.to_string_lossy().as_bytes());
+                let aside = |kind| file.with_file_name(format!(".hydra-restore-{id:x}-{kind}"));
+                Some((file, hash, aside("stage"), aside("backup")))
+            })
+            .collect();
+        let unfinished = files.iter().any(|(_, _, new, _)| new.exists());
+        for (file, hash, _, old) in files.iter().filter(|(.., old)| old.exists()) {
+            // when it can't be read, stop with the old one still there
+            let is_new = || Ok(format!("{:x}", Sha256::digest(fs::read(file)?)) == **hash);
+            if !file.exists() || (unfinished && is_new().map_err(storage)?) {
+                fs::rename(old, file).map_err(storage)?;
+            } else {
+                fs::remove_file(old).map_err(storage)?;
+            }
+        }
+        // last, because they are what says that it isn't finished
+        for (_, _, new, _) in files.iter().filter(|(_, _, new, _)| new.exists()) {
+            fs::remove_file(new).map_err(storage)?;
+        }
+        Ok(db.delete(REPLACING)?)
+    }
+}
+
+fn storage(error: std::io::Error) -> Error {
+    Error::new(error.to_string())
+}
+
+/// Not every error of the engine says that the connection was lost.
+fn offline_or(error: Error) -> Error {
+    if error.message != OUTSIDE && (error.transport || !reachable()) {
+        Error::new(OFFLINE)
+    } else {
+        error
     }
 }
 
@@ -279,23 +325,4 @@ fn real_path(path: &Path) -> Option<PathBuf> {
         return None;
     }
     Some(real_path(path.parent()?)?.join(path.file_name()?))
-}
-
-/// A restore moves the old file aside and then the new one into its place. If the app was killed
-/// between the two, this moves the old one back. The engine does it too, but only once it restores
-/// that same file again; until then the save looks deleted, and that would be synced.
-fn undo_interrupted_restore(target: &Path) -> Result<()> {
-    if target.exists() {
-        return Ok(());
-    }
-    let Some(real) = real_path(target) else {
-        return Ok(());
-    };
-    // the engine's name for it (`cloud_save/restore/artifacts.rs`)
-    let id = Sha256::digest(real.to_string_lossy().as_bytes());
-    let aside = target.with_file_name(format!(".hydra-restore-{id:x}-backup"));
-    if aside.is_file() {
-        std::fs::rename(&aside, target).map_err(|error| Error::new(error.to_string()))?;
-    }
-    Ok(())
 }

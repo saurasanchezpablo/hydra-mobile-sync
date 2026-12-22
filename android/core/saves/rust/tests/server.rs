@@ -4,10 +4,10 @@
 mod support;
 
 use std::collections::BTreeMap;
-use std::fs;
-use std::os::unix::fs::symlink;
-use std::path::Path;
-use std::process::Command;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use hydra_saves::{NO_PREFIX, OFFLINE, OUTSIDE, Step};
@@ -208,58 +208,58 @@ fn save_slots(machine: &Machine, progress: &str) {
     }
 }
 
-/// Only does something when the test below starts it, to kill it.
+/// Only does something when `sync_elsewhere` starts it.
 #[test]
 #[ignore = "needs a server: test.sh"]
-fn a_phone_that_is_killed() {
-    let Ok(request) = std::env::var("HYDRA_KILLED_PHONE") else {
+fn a_phone_in_another_process() {
+    let Ok(request) = std::env::var("HYDRA_PHONE_REQUEST") else {
         return;
     };
-    let root = std::env::var("HYDRA_KILLED_ROOT").unwrap();
+    let root = std::env::var("HYDRA_PHONE_ROOT").unwrap();
     let root = Path::new(&root);
     let saves =
         hydra_saves::Saves::open(&root.join("phone-data"), &root.join("phone-cache")).unwrap();
     saves.sync(&serde_json::from_str(&request).unwrap());
 }
 
-#[test]
-#[ignore = "needs a server: test.sh"]
-fn a_restore_killed_halfway_loses_nothing_and_the_next_sync_finishes() {
-    Connection::start();
-    let (account, game) = (Account::new("killed"), Game::new(&RULES));
-    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
-    pc.play(|machine| save_slots(machine, "old"));
-    phone.sync(Step::BeforeGame);
-    pc.play(|machine| save_slots(machine, "new"));
-    let (old, new) = (slots("old"), slots("new"));
-    assert_eq!(phone.machine.files(), old);
+/// What the engine calls the new file next to `file` (`stage`) and the old one it replaces (`backup`).
+fn artifact(file: &Path, kind: &str) -> PathBuf {
+    let folder = file.parent().unwrap().canonicalize().unwrap();
+    let real = folder.join(file.file_name().unwrap());
+    let id = <sha2::Sha256 as sha2::Digest>::digest(real.to_str().unwrap());
+    file.with_file_name(format!(".hydra-restore-{id:x}-{kind}"))
+}
 
-    let request = serde_json::json!({
-        "step": "beforeGame", "server": phone.request.server, "accessToken": phone.request.access_token,
-        "shop": "steam", "objectId": phone.request.object_id, "title": "My Game",
-        "executable": phone.request.executable, "folder": phone.request.folder, "prefix": phone.request.prefix,
-    });
-    // only one process may have the database open
-    let Phone { machine, saves, .. } = phone;
-    drop(saves);
-    let mut child = Command::new(std::env::current_exe().unwrap())
-        .args(["--ignored", "--exact", "a_phone_that_is_killed"])
-        .env("HYDRA_KILLED_PHONE", request.to_string())
-        .env("HYDRA_KILLED_ROOT", &account.root)
-        .spawn()
-        .unwrap();
-    let folder = machine.home().join("AppData/Roaming/My Game");
-    let started = Instant::now();
-    let set_aside = || {
-        fs::read_dir(&folder)
+/// A phone with `old` saves on it, killed while it was putting the PC's `new` ones in place.
+fn killed_halfway(account: &Account, game: &Game) -> Machine {
+    let pc = Pc::new(account, game);
+    // Not even its first sync runs here: only one process may have its database open.
+    let machine = Machine::phone(account.root.join("phone"));
+    game.keep_rules(&account.root.join("phone-data"));
+    let sync_elsewhere = || {
+        let request = serde_json::json!({
+            "step": "beforeGame", "server": server_url(), "accessToken": account.token,
+            "shop": "steam", "objectId": game.id, "title": "My Game",
+            "executable": machine.exe, "folder": machine.folder, "prefix": machine.prefix,
+        });
+        Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "a_phone_in_another_process"])
+            .env("HYDRA_PHONE_REQUEST", request.to_string())
+            .env("HYDRA_PHONE_ROOT", &account.root)
+            .stdout(Stdio::null())
+            .spawn()
             .unwrap()
-            .flatten()
-            .filter(|f| f.file_name().to_string_lossy().ends_with("-backup"))
-            .count()
     };
-    while set_aside() < SLOTS / 3 {
+    pc.play(|machine| save_slots(machine, "old"));
+    assert!(sync_elsewhere().wait().unwrap().success());
+    assert_eq!(machine.files(), slots("old"));
+
+    pc.play(|machine| save_slots(machine, "new"));
+    let mut phone = sync_elsewhere();
+    let started = Instant::now();
+    while artifacts(&machine, "backup").len() < SLOTS / 3 {
         assert!(
-            child.try_wait().unwrap().is_none(),
+            phone.try_wait().unwrap().is_none(),
             "it finished before it was killed"
         );
         assert!(
@@ -267,50 +267,135 @@ fn a_restore_killed_halfway_loses_nothing_and_the_next_sync_finishes() {
             "it never got to the files"
         );
     }
-    child.kill().unwrap();
-    child.wait().unwrap();
+    phone.kill().unwrap();
+    phone.wait().unwrap();
+    machine
+}
 
-    let left = machine.files();
-    assert_ne!(left, new);
-    for (file, content) in &old {
-        assert!(
-            left.values().any(|kept| kept == content),
-            "the old {file} is gone"
-        );
-        assert!(
-            left.get(file)
-                .is_none_or(|now| now == content || *now == new[file])
-        );
-    }
+fn slot_folder(machine: &Machine) -> PathBuf {
+    machine.home().join("AppData/Roaming/My Game")
+}
 
-    let phone = Phone::at(machine, &account.root, &account.token, &game);
-    assert_eq!(phone.sync(Step::BeforeGame), done("restore", "synced"));
-    let after = phone.machine.files();
-    assert!(new.iter().all(|(file, content)| after[file] == *content));
+fn artifacts(machine: &Machine, kind: &str) -> Vec<PathBuf> {
+    fs::read_dir(slot_folder(machine))
+        .unwrap()
+        .flatten()
+        .map(|file| file.path())
+        .filter(|path| path.to_string_lossy().ends_with(&format!("-{kind}")))
+        .collect()
 }
 
 #[test]
 #[ignore = "needs a server: test.sh"]
-fn a_save_moved_aside_when_the_app_was_killed_is_not_taken_for_deleted() {
-    Connection::start();
-    let (account, game) = (Account::new("aside"), Game::new(&RULES));
-    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
-    pc.play(|machine| save_everywhere(machine, "PC"));
-    phone.sync(Step::BeforeGame);
+fn a_restore_killed_halfway_is_undone_even_without_a_connection() {
+    let connection = Connection::start();
+    let (account, game) = (Account::new("killed"), Game::new(&RULES));
+    let machine = killed_halfway(&account, &game);
+    let folder = slot_folder(&machine);
+    let slot = |at: usize| folder.join(format!("{at}.sav"));
 
-    // killed between moving the old file aside and the new one into its place
-    let slot = phone.machine.home().join("Documents/My Games/slot 1.sav");
-    let name = slot.canonicalize().unwrap();
-    let id = <sha2::Sha256 as sha2::Digest>::digest(name.to_str().unwrap());
-    fs::rename(
-        &slot,
-        slot.with_file_name(format!(".hydra-restore-{id:x}-backup")),
-    )
-    .unwrap();
+    // the names the undo looks for are the engine's own
+    let (backups, stages) = (artifacts(&machine, "backup"), artifacts(&machine, "stage"));
+    assert!(backups.len() >= SLOTS / 3 && !stages.is_empty());
+    for (kind, found) in [("backup", backups), ("stage", stages)] {
+        let expected: Vec<_> = (0..SLOTS).map(|at| artifact(&slot(at), kind)).collect();
+        assert!(found.iter().all(|path| expected.contains(path)), "{kind}");
+    }
+    // the worst moment: an old file already aside, the new one not in its place yet
+    let next = (0..SLOTS).map(slot).find(|slot| {
+        artifact(slot, "stage").exists() && slot.exists() && !artifact(slot, "backup").exists()
+    });
+    let next = next.expect("not every file was replaced");
+    fs::rename(&next, artifact(&next, "backup")).unwrap();
+    assert_ne!(machine.files(), slots("old"));
 
-    assert_eq!(phone.sync(Step::Sync), done("none", "synced"));
-    assert_eq!(phone.machine.files(), everywhere("PC"));
-    assert_eq!(pc.snapshot().files.len(), 3);
+    let phone = Phone::at(machine, &account.root, &account.token, &game);
+    connection.lose();
+    assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+    assert_eq!(phone.machine.files(), slots("old"));
+
+    connection.restore();
+    assert_eq!(phone.sync(Step::BeforeGame), done("restore", "synced"));
+    assert_eq!(phone.machine.files(), slots("new"));
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_restore_killed_halfway_keeps_the_old_save_of_a_file_it_cant_read() {
+    let connection = Connection::start();
+    let (account, game) = (Account::new("unreadable"), Game::new(&RULES));
+    let machine = killed_halfway(&account, &game);
+    let slot = (0..SLOTS)
+        .map(|at| slot_folder(&machine).join(format!("{at}.sav")))
+        .find(|slot| slot.exists() && artifact(slot, "backup").exists())
+        .unwrap();
+    let phone = Phone::at(machine, &account.root, &account.token, &game);
+    connection.lose();
+
+    fs::set_permissions(&slot, Permissions::from_mode(0o000)).unwrap();
+    assert_eq!(phone.sync(Step::BeforeGame), failed("failed"));
+    assert!(artifact(&slot, "backup").exists());
+
+    fs::set_permissions(&slot, Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+    assert_eq!(phone.machine.files(), slots("old"));
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn what_the_game_wrote_after_a_killed_restore_stays() {
+    let connection = Connection::start();
+    let (account, game) = (Account::new("played"), Game::new(&RULES));
+    let machine = killed_halfway(&account, &game);
+    // started without a sync, as when nobody is signed in
+    let replaced = (0..SLOTS)
+        .find(|at| {
+            let slot = slot_folder(&machine).join(format!("{at}.sav"));
+            slot.exists() && artifact(&slot, "backup").exists()
+        })
+        .unwrap();
+    let name = format!("AppData/Roaming/My Game/{replaced}.sav");
+    write(&machine.home().join(&name), "played since");
+    let mut expected = slots("old");
+    expected.insert(format!("users/steamuser/{name}"), "played since".into());
+
+    let phone = Phone::at(machine, &account.root, &account.token, &game);
+    connection.lose();
+    assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+    assert_eq!(phone.machine.files(), expected);
+    connection.restore();
+    assert_eq!(phone.sync(Step::BeforeGame), done("conflict", "conflict"));
+    assert_eq!(phone.machine.files(), expected);
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_restore_killed_after_its_last_file_stays() {
+    let connection = Connection::start();
+    let (account, game) = (Account::new("cleanup"), Game::new(&RULES));
+    let machine = killed_halfway(&account, &game);
+    // as if it had gone on, and was killed while removing the old files
+    for at in 0..SLOTS {
+        let slot = slot_folder(&machine).join(format!("{at}.sav"));
+        let (stage, backup) = (artifact(&slot, "stage"), artifact(&slot, "backup"));
+        if stage.exists() {
+            if slot.exists() {
+                fs::rename(&slot, &backup).unwrap();
+            }
+            fs::rename(&stage, &slot).unwrap();
+        }
+        if at % 2 == 0 {
+            fs::remove_file(&backup).unwrap();
+        }
+    }
+
+    let phone = Phone::at(machine, &account.root, &account.token, &game);
+    connection.lose();
+    assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+    assert_eq!(phone.machine.files(), slots("new"));
+    connection.restore();
+    assert_eq!(phone.sync(Step::BeforeGame).state, Some("synced"));
+    assert_eq!(phone.machine.files(), slots("new"));
 }
 
 #[test]

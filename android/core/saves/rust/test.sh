@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs every test of the save code, the ones that need a server against a real hydra-server.
-# Needs Rust, git and Node.
+# Needs Rust, git, curl and Node.
 set -eu
 cd "$(dirname "$0")"
 

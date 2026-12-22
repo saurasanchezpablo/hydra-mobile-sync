@@ -1,5 +1,6 @@
 //! A PC and a phone with the same game, and the connection both have to the server.
 
+// locations.rs needs only part of it
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -43,7 +44,7 @@ impl Game {
     }
 
     /// Leaves the rules where the engine keeps the ones it got from Hydra, in its own format.
-    fn keep_rules(&self, data: &Path) {
+    pub fn keep_rules(&self, data: &Path) {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
         let rules = json!({
             "version": 1,
@@ -191,6 +192,31 @@ impl Drop for Account {
     }
 }
 
+/// What the desktop launcher keeps in `data`, with the game in its library.
+fn launcher(machine: &Machine, data: &Path, game: &Game) -> (Ctx, GameId) {
+    game.keep_rules(data);
+    probe::ensure_crypto_provider();
+    let db = Arc::new(Db::open(data.join("db")).unwrap());
+    let ctx = Ctx {
+        api: Arc::new(HydraApi::new(db.clone(), reqwest::blocking::Client::new())),
+        db,
+        user_data: data.to_path_buf(),
+        temp_dir: data.join("temp"),
+        is_game_running: Box::new(|_| false),
+        emit: Box::new(|_| {}),
+    };
+    let id = GameId::new("steam", &game.id);
+    ctx.put_game(
+        &id,
+        &json!({
+            "title": "My Game", "shop": "steam", "objectId": game.id, "isDeleted": false,
+            "executablePath": machine.exe, "winePrefixPath": machine.prefix,
+        }),
+    )
+    .unwrap();
+    (ctx, id)
+}
+
 /// The desktop launcher's own code, called as the launcher does around a game.
 pub struct Pc {
     pub machine: Machine,
@@ -201,32 +227,11 @@ pub struct Pc {
 impl Pc {
     pub fn new(account: &Account, game: &Game) -> Pc {
         let machine = Machine::pc(account.root.join("pc"));
-        let data = account.root.join("pc-data");
-        game.keep_rules(&data);
-        probe::ensure_crypto_provider();
-        let db = Arc::new(Db::open(data.join("db")).unwrap());
-        let api = Arc::new(HydraApi::new(db.clone(), reqwest::blocking::Client::new()));
-        api.sign_in(&account.token, "refresh", 3600.0);
+        let (ctx, id) = launcher(&machine, &account.root.join("pc-data"), game);
+        ctx.api.sign_in(&account.token, "refresh", 3600.0);
         let mut me = json!({ "id": account.user_id, "subscription": null });
         subscription::inject(&mut me);
-        db.put(keys::USER, &me).unwrap();
-        let ctx = Ctx {
-            db,
-            api,
-            user_data: data,
-            temp_dir: account.root.join("pc-temp"),
-            is_game_running: Box::new(|_| false),
-            emit: Box::new(|_| {}),
-        };
-        let id = GameId::new("steam", &game.id);
-        ctx.put_game(
-            &id,
-            &json!({
-                "title": "My Game", "shop": "steam", "objectId": game.id, "isDeleted": false,
-                "executablePath": machine.exe, "winePrefixPath": machine.prefix,
-            }),
-        )
-        .unwrap();
+        ctx.db.put(keys::USER, &me).unwrap();
         Pc {
             machine,
             ctx,
@@ -297,7 +302,6 @@ pub struct Phone {
     pub machine: Machine,
     pub saves: Saves,
     pub request: Request,
-    pub data: PathBuf,
 }
 
 impl Phone {
@@ -328,7 +332,6 @@ impl Phone {
                 prefix: text(&machine.prefix),
             },
             machine,
-            data,
         }
     }
 
@@ -357,28 +360,8 @@ pub fn failed(error: &str) -> Reply {
 
 /// What a scan of the game's saves finds, without a server: raw path, path in it, and the variant.
 pub fn scan(machine: &Machine, game: &Game) -> (Vec<(String, String, String)>, String) {
-    let data = machine.root.join("scan-data");
-    game.keep_rules(&data);
-    probe::ensure_crypto_provider();
-    let db = Arc::new(Db::open(data.join("db")).unwrap());
-    let ctx = Ctx {
-        api: Arc::new(HydraApi::new(db.clone(), reqwest::blocking::Client::new())),
-        db,
-        temp_dir: data.join("temp"),
-        user_data: data,
-        is_game_running: Box::new(|_| false),
-        emit: Box::new(|_| {}),
-    };
+    let (ctx, id) = launcher(machine, &machine.root.join("scan-data"), game);
     ctx.db.put(keys::USER, &json!({ "id": "scan" })).unwrap();
-    let id = GameId::new("steam", &game.id);
-    ctx.put_game(
-        &id,
-        &json!({
-            "title": "My Game", "shop": "steam", "objectId": game.id, "isDeleted": false,
-            "executablePath": machine.exe, "winePrefixPath": machine.prefix,
-        }),
-    )
-    .unwrap();
     let context = game_context(&ctx, &id, None).unwrap();
     let found = snapshot::build(&ctx, &id, &context, None, &[], None).unwrap();
     let files = found
@@ -425,7 +408,7 @@ pub struct Connection {
 impl Connection {
     pub fn start() -> &'static Connection {
         static ONE: std::sync::OnceLock<&'static Connection> = std::sync::OnceLock::new();
-        ONE.get_or_init(|| {
+        let connection = ONE.get_or_init(|| {
             let connection: &'static Connection = Box::leak(Box::new(Connection {
                 budget: AtomicI64::new(i64::MAX),
                 swaps: Mutex::new(Vec::new()),
@@ -443,7 +426,10 @@ impl Connection {
                 }
             });
             connection
-        })
+        });
+        // the test before may have left it lost
+        connection.restore();
+        connection
     }
 
     fn carry(&'static self, client: TcpStream, server: TcpStream) {

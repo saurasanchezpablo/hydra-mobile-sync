@@ -114,6 +114,8 @@ class EngineSaveSyncRepositoryTest {
     fun `an answer that makes no sense or an engine that breaks is a failed sync`() = runTest {
         val broken = listOf<() -> String>(
             { throw RuntimeException("it broke") },
+            { throw UnsatisfiedLinkError("no hydra_saves") },
+            { throw NoClassDefFoundError("SaveEngine") },
             { reply(state = "something new") },
             { reply() },
             { "not json" },

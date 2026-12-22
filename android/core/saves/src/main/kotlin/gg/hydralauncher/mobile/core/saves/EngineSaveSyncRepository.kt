@@ -59,9 +59,16 @@ internal class EngineSaveSyncRepository(
         try {
             json.decodeFromString<SyncReply>(engine(json.encodeToString(request))).result()
         } catch (error: RuntimeException) {
-            Log.w(TAG, "The save engine failed", error)
-            SaveSyncResult.Failed
+            engineFailed(error)
+        } catch (error: LinkageError) {
+            // the library didn't load
+            engineFailed(error)
         }
+    }
+
+    private fun engineFailed(error: Throwable): SaveSyncResult {
+        Log.w(TAG, "The save engine failed", error)
+        return SaveSyncResult.Failed
     }
 }
 
@@ -89,7 +96,10 @@ private fun SyncReply.result(): SaveSyncResult = when (error) {
         "local-ahead" -> SaveSyncResult.PhoneAhead
         "conflict" -> SaveSyncResult.Conflict
         "partial", "remote-ahead" -> SaveSyncResult.Incomplete
-        else -> throw IllegalStateException("Unknown state $state after $action")
+        else -> {
+            Log.w(TAG, "Unknown state $state after $action")
+            SaveSyncResult.Failed
+        }
     }
     "offline" -> SaveSyncResult.Offline
     "unsupported" -> SaveSyncResult.Unavailable
@@ -100,7 +110,7 @@ private fun SyncReply.result(): SaveSyncResult = when (error) {
     }
 }
 
-/** Loaded with the first sync, and tried again with the next one if that fails. */
+/** Opened with the first sync. If that fails the next one tries again, unless the library itself didn't load. */
 private fun nativeEngine(context: Context): (String) -> String {
     val opened by lazy {
         val data = File(context.filesDir, "saves").apply { mkdirs() }
