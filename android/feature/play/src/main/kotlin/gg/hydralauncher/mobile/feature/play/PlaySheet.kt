@@ -182,14 +182,8 @@ private fun hydraPlayerReady(support: PlayerSupport?, runtime: RuntimeManager?):
         }
         is RuntimeState.Failed -> {
             val error = current.error
-            Note(
-                if (error is RuntimeError.Storage) {
-                    stringResource(R.string.play_runtime_no_space, size(error.needed))
-                } else {
-                    stringResource(R.string.play_runtime_failed)
-                },
-                HydraColors.ErrorText,
-            )
+            val text = runtimeErrorText(error)
+            Note(if (error is RuntimeError.Storage) stringResource(text, size(error.needed)) else stringResource(text), HydraColors.ErrorText)
             HydraButton(stringResource(R.string.play_runtime_retry), onClick = runtime::install, modifier = Modifier.fillMaxWidth())
         }
     }

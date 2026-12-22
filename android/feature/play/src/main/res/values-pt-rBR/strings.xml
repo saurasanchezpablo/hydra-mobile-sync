@@ -8,9 +8,14 @@
     <string name="play_options">Opções de jogo</string>
     <string name="play_busy">Outro jogo está aberto. Feche-o primeiro.</string>
     <string name="play_failed">Não foi possível iniciar o jogo.</string>
-    <string name="play_failed_reason">Não foi possível iniciar o jogo: %1$s</string>
     <string name="play_crashed">O jogo fechou antes de iniciar.</string>
-    <string name="play_crashed_reason">O jogo fechou com um erro: %1$s</string>
+    <string name="play_problem_memory">O celular ficou sem memória e fechou o jogo.</string>
+    <string name="play_problem_windows">O ambiente do Windows ou o driver gráfico falhou.</string>
+    <string name="play_problem_stuck">O jogo parou de responder.</string>
+    <string name="play_problem_game">O jogo falhou e fechou.</string>
+    <string name="play_problem_dll">Falta ao jogo um arquivo do Windows (DLL).</string>
+    <string name="play_problem_dotnet">O jogo precisa do .NET Framework, que não está disponível aqui.</string>
+    <string name="play_problem_graphics">Não foi possível iniciar o driver gráfico.</string>
     <string name="play_share_log">Compartilhar log</string>
     <string name="play_access_message">O Hydra precisa de acesso a todos os arquivos para ler a pasta do jogo e deixar o jogo salvar nela.</string>
     <string name="play_access_button">Permitir acesso</string>
@@ -34,6 +39,7 @@
     <string name="play_runtime_installing">Instalando… %1$d%%</string>
     <string name="play_runtime_cancel">Cancelar</string>
     <string name="play_runtime_failed">O download não terminou. Verifique sua conexão e tente de novo.</string>
+    <string name="play_runtime_not_installed">O download terminou, mas não foi possível instalar. Tente de novo.</string>
     <string name="play_runtime_no_space">Não há espaço livre suficiente. São necessários %1$s.</string>
     <string name="play_runtime_retry">Tentar de novo</string>
     <string name="play_gamenative_missing">O GameNative não está instalado neste celular.</string>

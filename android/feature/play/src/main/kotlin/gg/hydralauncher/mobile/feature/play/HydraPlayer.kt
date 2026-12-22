@@ -3,9 +3,12 @@ package gg.hydralauncher.mobile.feature.play
 import android.content.Context
 import android.os.Build
 import android.os.Environment
+import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
 import androidx.lifecycle.Lifecycle
 import app.amphora.sdk.AmphoraSdk
+import app.amphora.sdk.engine.RuntimeError
 import app.amphora.sdk.engine.RuntimeState
 import app.amphora.sdk.engine.Support
 import app.amphora.sdk.library.AddResult
@@ -30,7 +33,7 @@ internal sealed interface PlayResult {
     /** Something the play sheet explains and offers to fix. */
     data object NeedsSetup : PlayResult
     data object Busy : PlayResult
-    data class Failed(val reason: String? = null) : PlayResult
+    data object Failed : PlayResult
 }
 
 /** Android 11 and later: game folders can only be read by path with access to all files. */
@@ -68,11 +71,7 @@ internal class HydraPlayer @Inject constructor(
         if (!hasFileAccess() || !File(setup.exe).isFile || runtime !is RuntimeState.Ready || support() == PlayerSupport.Unsupported) {
             return PlayResult.NeedsSetup
         }
-        val game = when (val found = engineGame(sdk, gameId, setup, title)) {
-            is AddResult.Added -> found.game
-            is AddResult.AlreadyAdded -> found.game
-            is AddResult.Rejected -> return PlayResult.Failed(found.reason)
-        }
+        val game = engineGame(sdk, gameId, setup, title) ?: return PlayResult.Failed
         val result = sdk.sessions.launch(
             target = LaunchTarget.Play(game),
             hostActivity = activity,
@@ -84,25 +83,38 @@ internal class HydraPlayer @Inject constructor(
             is LaunchResult.Started -> PlayResult.Started
             is LaunchResult.Busy -> PlayResult.Busy
             LaunchResult.RuntimeNotReady -> PlayResult.NeedsSetup
-            is LaunchResult.Failed -> PlayResult.Failed(result.message)
+            // Amphora logs why.
+            is LaunchResult.Failed -> PlayResult.Failed
         }
     }
 
-    /** The setup's program in the player's own list, added the first time. Each program keeps its own saves there. */
-    private suspend fun engineGame(sdk: AmphoraSdk, gameId: String, setup: PlaySetup, title: String): AddResult {
+    /**
+     * The setup's program in the player's own list, added the first time; null if the player refuses it.
+     * Each program keeps its own saves there.
+     */
+    private suspend fun engineGame(sdk: AmphoraSdk, gameId: String, setup: PlaySetup, title: String): EngineGame? {
         val known = sdk.library.games.filterNotNull().first().firstOrNull { it.id == setup.engineGameId }
-        if (known != null) return AddResult.AlreadyAdded(known)
-        val added = sdk.library.add(File(setup.exe), rootDir = File(setup.folder))
-        val game = when (added) {
+        if (known != null) return known
+        val game = when (val added = sdk.library.add(File(setup.exe), rootDir = File(setup.folder))) {
             is AddResult.Added -> added.game
             is AddResult.AlreadyAdded -> added.game
-            is AddResult.Rejected -> return added
+            is AddResult.Rejected -> {
+                Log.w("HydraPlayer", "Amphora refused the program: ${added.reason}")
+                return null
+            }
         }
         sdk.library.rename(game.id, title)
-        // Time from before this game was linked was reported then, or isn't this game's.
+        // Counts from here. Going back to a program used before drops its time that wasn't sent yet.
         store.update(gameId) { it?.copy(engineGameId = game.id, reportedSeconds = game.playSeconds) }
-        return AddResult.AlreadyAdded(sdk.library.find(game.id) ?: game)
+        return sdk.library.find(game.id) ?: game
     }
+}
+
+@StringRes
+internal fun runtimeErrorText(error: RuntimeError): Int = when (error) {
+    is RuntimeError.Network -> R.string.play_runtime_failed
+    is RuntimeError.Storage -> R.string.play_runtime_no_space
+    is RuntimeError.Integrity, is RuntimeError.Corrupt, is RuntimeError.Io -> R.string.play_runtime_not_installed
 }
 
 internal fun isRunning(session: SessionState, setup: PlaySetup): Boolean =

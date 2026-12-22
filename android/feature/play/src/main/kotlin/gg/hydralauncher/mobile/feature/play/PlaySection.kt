@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.amphora.sdk.AmphoraSdk
 import app.amphora.sdk.session.EndedSession
 import app.amphora.sdk.session.LaunchStep
+import app.amphora.sdk.session.SessionProblem
 import app.amphora.sdk.session.SessionState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
@@ -58,11 +60,7 @@ fun PlaySection(game: Game) {
                 PlayResult.Started -> Unit
                 PlayResult.NeedsSetup -> sheetOpen = true
                 PlayResult.Busy -> launch { snackbar.showSnackbar(resources.getString(R.string.play_busy)) }
-                is PlayResult.Failed -> launch {
-                    snackbar.showSnackbar(
-                        result.reason?.let { resources.getString(R.string.play_failed_reason, it) } ?: resources.getString(R.string.play_failed),
-                    )
-                }
+                PlayResult.Failed -> launch { snackbar.showSnackbar(resources.getString(R.string.play_failed)) }
             }
         }
     }
@@ -122,13 +120,25 @@ private fun CrashNote(sdk: AmphoraSdk, ended: EndedSession) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            ended.problem?.let { stringResource(R.string.play_crashed_reason, stringResource(it.labelRes)) } ?: stringResource(R.string.play_crashed),
+            stringResource(ended.problem?.let(::problemText) ?: R.string.play_crashed),
             style = MaterialTheme.typography.bodySmall,
             color = HydraColors.ErrorText,
             modifier = Modifier.weight(1f),
         )
         HydraTextButton(stringResource(R.string.play_share_log), onClick = { context.shareLog(sdk, ended.id) })
     }
+}
+
+/** Amphora's own texts are only in English and Chinese. */
+@StringRes
+private fun problemText(problem: SessionProblem): Int = when (problem) {
+    SessionProblem.OutOfMemory -> R.string.play_problem_memory
+    SessionProblem.NativeCrash -> R.string.play_problem_windows
+    SessionProblem.Anr -> R.string.play_problem_stuck
+    SessionProblem.AppCrash -> R.string.play_problem_game
+    SessionProblem.MissingDll -> R.string.play_problem_dll
+    SessionProblem.MissingMono -> R.string.play_problem_dotnet
+    SessionProblem.VulkanFailed -> R.string.play_problem_graphics
 }
 
 private fun Context.shareLog(sdk: AmphoraSdk, sessionId: String) {

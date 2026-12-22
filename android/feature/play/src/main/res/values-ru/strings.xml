@@ -8,9 +8,14 @@
     <string name="play_options">Параметры запуска</string>
     <string name="play_busy">Уже запущена другая игра. Сначала закройте её.</string>
     <string name="play_failed">Не удалось запустить игру.</string>
-    <string name="play_failed_reason">Не удалось запустить игру: %1$s</string>
     <string name="play_crashed">Игра закрылась, не запустившись.</string>
-    <string name="play_crashed_reason">Игра закрылась с ошибкой: %1$s</string>
+    <string name="play_problem_memory">Телефону не хватило памяти, и он закрыл игру.</string>
+    <string name="play_problem_windows">Произошёл сбой в среде Windows или в графическом драйвере.</string>
+    <string name="play_problem_stuck">Игра перестала отвечать.</string>
+    <string name="play_problem_game">В игре произошёл сбой, и она закрылась.</string>
+    <string name="play_problem_dll">Игре не хватает файла Windows (DLL).</string>
+    <string name="play_problem_dotnet">Игре нужен .NET Framework, которого здесь нет.</string>
+    <string name="play_problem_graphics">Не удалось запустить графический драйвер.</string>
     <string name="play_share_log">Поделиться логом</string>
     <string name="play_access_message">Hydra нужен доступ ко всем файлам, чтобы читать папку игры и чтобы игра могла в ней сохраняться.</string>
     <string name="play_access_button">Разрешить доступ</string>
@@ -34,6 +39,7 @@
     <string name="play_runtime_installing">Установка… %1$d%%</string>
     <string name="play_runtime_cancel">Отмена</string>
     <string name="play_runtime_failed">Скачивание не завершилось. Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="play_runtime_not_installed">Скачивание завершилось, но установить не удалось. Попробуйте ещё раз.</string>
     <string name="play_runtime_no_space">Недостаточно свободного места. Нужно %1$s.</string>
     <string name="play_runtime_retry">Повторить</string>
     <string name="play_gamenative_missing">GameNative не установлен на этом телефоне.</string>

@@ -8,9 +8,14 @@
     <string name="play_options">Play options</string>
     <string name="play_busy">Another game is running. Close it first.</string>
     <string name="play_failed">The game couldn\'t start.</string>
-    <string name="play_failed_reason">The game couldn\'t start: %1$s</string>
     <string name="play_crashed">The game closed before it started.</string>
-    <string name="play_crashed_reason">The game closed with an error: %1$s</string>
+    <string name="play_problem_memory">The phone ran out of memory and closed the game.</string>
+    <string name="play_problem_windows">The Windows environment or the graphics driver crashed.</string>
+    <string name="play_problem_stuck">The game stopped responding.</string>
+    <string name="play_problem_game">The game crashed.</string>
+    <string name="play_problem_dll">The game needs a Windows file (DLL) that\'s missing.</string>
+    <string name="play_problem_dotnet">The game needs .NET Framework, which isn\'t available here.</string>
+    <string name="play_problem_graphics">The graphics driver couldn\'t start.</string>
     <string name="play_share_log">Share log</string>
     <string name="play_access_message">Hydra needs access to all files to read the game\'s folder and let the game save in it.</string>
     <string name="play_access_button">Allow access</string>
@@ -36,6 +41,7 @@
     <string name="play_runtime_installing">Installing… %1$d%%</string>
     <string name="play_runtime_cancel">Cancel</string>
     <string name="play_runtime_failed">The download didn\'t finish. Check your connection and try again.</string>
+    <string name="play_runtime_not_installed">The download finished but couldn\'t be installed. Try again.</string>
     <string name="play_runtime_no_space">There isn\'t enough free space. %1$s is needed.</string>
     <string name="play_runtime_retry">Try again</string>
     <string name="play_gamenative_missing">GameNative isn\'t installed on this phone.</string>

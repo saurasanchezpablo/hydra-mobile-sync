@@ -8,9 +8,14 @@
     <string name="play_options">Opciones de juego</string>
     <string name="play_busy">Hay otro juego abierto. Ciérralo primero.</string>
     <string name="play_failed">No se pudo iniciar el juego.</string>
-    <string name="play_failed_reason">No se pudo iniciar el juego: %1$s</string>
     <string name="play_crashed">El juego se cerró antes de iniciarse.</string>
-    <string name="play_crashed_reason">El juego se cerró con un error: %1$s</string>
+    <string name="play_problem_memory">El teléfono se quedó sin memoria y cerró el juego.</string>
+    <string name="play_problem_windows">Falló el entorno de Windows o el controlador gráfico.</string>
+    <string name="play_problem_stuck">El juego dejó de responder.</string>
+    <string name="play_problem_game">El juego falló y se cerró.</string>
+    <string name="play_problem_dll">Al juego le falta un archivo de Windows (DLL).</string>
+    <string name="play_problem_dotnet">El juego necesita .NET Framework, que no está disponible aquí.</string>
+    <string name="play_problem_graphics">No se pudo iniciar el controlador gráfico.</string>
     <string name="play_share_log">Compartir registro</string>
     <string name="play_access_message">Hydra necesita acceso a todos los archivos para leer la carpeta del juego y dejar que el juego guarde en ella.</string>
     <string name="play_access_button">Permitir acceso</string>
@@ -34,6 +39,7 @@
     <string name="play_runtime_installing">Instalando… %1$d%%</string>
     <string name="play_runtime_cancel">Cancelar</string>
     <string name="play_runtime_failed">La descarga no terminó. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="play_runtime_not_installed">La descarga terminó, pero no se pudo instalar. Inténtalo de nuevo.</string>
     <string name="play_runtime_no_space">No hay suficiente espacio libre. Hacen falta %1$s.</string>
     <string name="play_runtime_retry">Reintentar</string>
     <string name="play_gamenative_missing">GameNative no está instalado en este teléfono.</string>
