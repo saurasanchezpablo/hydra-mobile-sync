@@ -210,6 +210,8 @@ class HostersTest {
         answer("/accounts", """{"status":"ok","data":{"token":"guest2"}}""")
         assertEquals("accountToken=guest2", test { files[2].address() }.headers["Cookie"])
         assertEquals(listOf("https://gofile.io/", "https://gofile.io/"), pages.opened)
+        answer("/accounts", """{"status":"error-wrongToken","data":{}}""")
+        assertEquals(DownloadFailure.LinkRefused, assertThrows(DownloadProblem::class.java) { test { files[2].address() } }.failure)
     }
 
     @Test

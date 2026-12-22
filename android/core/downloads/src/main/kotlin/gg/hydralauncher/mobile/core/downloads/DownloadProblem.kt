@@ -6,7 +6,7 @@ import java.io.File
 import java.io.IOException
 
 /** Why a download stopped, for the person to read. */
-internal class DownloadProblem(
+internal open class DownloadProblem(
     val failure: DownloadFailure,
     val missingBytes: Long = 0,
     cause: Throwable? = null,

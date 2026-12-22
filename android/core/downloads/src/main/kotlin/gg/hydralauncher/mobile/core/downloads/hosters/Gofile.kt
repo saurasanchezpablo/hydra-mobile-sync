@@ -69,11 +69,7 @@ internal class Gofile(
                 list(page, id)
             } catch (_: GuestRefused) {
                 guest = null
-                try {
-                    list(page, id)
-                } catch (_: GuestRefused) {
-                    throw DownloadProblem(DownloadFailure.LinkRefused)
-                }
+                list(page, id)
             }
             found.map { (path, file) ->
                 var isAgain = false
@@ -153,7 +149,7 @@ internal class Gofile(
         HydraJson.decodeFromString<Signature>(answer)
     } ?: throw IOException("GoFile's page didn't load")
 
-    private class GuestRefused : Exception()
+    private class GuestRefused : DownloadProblem(DownloadFailure.LinkRefused)
 
     private companion object {
         const val SITE = "https://gofile.io/"

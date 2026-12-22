@@ -432,6 +432,16 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun aHosterThatFailsInAnUnknownWayIsntCalledATorrent() = test {
+        sources[Downloader.Gofile] = LinkSource { error("Something new") }
+        val queue = queue()
+        queue.addLink("a", Downloader.Gofile)
+        queue.launchRun().join()
+        val failed = queue.await("a", Status.Failed)
+        assertEquals(DownloadFailure.LinkRefused to "https://hoster.example/a", failed.failure to failed.failedLink)
+    }
+
+    @Test
     fun aServiceThatNeverGetsReadyIsGivenUpOn() = test {
         sources[Downloader.TorBox] = LinkSource { throw NotReady(0.5f) }
         val queue = queue()

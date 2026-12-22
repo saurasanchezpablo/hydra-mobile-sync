@@ -251,7 +251,12 @@ internal class DownloadQueue(
             throw cancellation
         } catch (error: Exception) {
             Log.w(TAG, "${record.step} failed", error)
-            val problem = error as? DownloadProblem ?: DownloadProblem(if (error is IOException) DownloadFailure.Storage else DownloadFailure.Torrent)
+            val problem = error as? DownloadProblem ?: when {
+                error is IOException -> DownloadProblem(DownloadFailure.Storage)
+                record.step != Step.Download -> DownloadProblem(DownloadFailure.BadArchive)
+                record.downloader == Downloader.Torrent -> DownloadProblem(DownloadFailure.Torrent)
+                else -> DownloadProblem(DownloadFailure.LinkRefused, link = record.link)
+            }
             // a magnet link says nothing to a person
             val link = problem.link?.takeIf { it.startsWith("http") }
             change(record.id) { it.copy(failure = problem.failure, missingBytes = problem.missingBytes, failedLink = link) }
