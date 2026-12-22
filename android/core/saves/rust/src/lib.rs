@@ -9,14 +9,20 @@
 
 mod jni_bridge;
 
-use std::fs;
+use std::collections::HashSet;
+use std::fs::{self, File};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use hydra_cloud_save::analyze::{self, Analysis};
 use hydra_cloud_save::merge::Direction;
-use hydra_cloud_save::model::{ConflictResolution, GameId, SyncResult, SyncTrigger};
-use hydra_cloud_save::{Ctx, Error, Result, analyze, context, launch, restore_plan, sync};
+use hydra_cloud_save::model::{
+    CloudSaveState, ConflictResolution, FileIdentity, GameId, RemoteSnapshotSummary, SyncAction,
+    SyncAnchor, SyncResult, SyncTrigger,
+};
+use hydra_cloud_save::{Ctx, Error, Result, anchors, context, launch, restore_plan, sync};
 use hydra_core::api::HydraApi;
 use hydra_core::self_hosted::{self, probe, subscription};
 use hydra_db::{Db, keys};
@@ -33,8 +39,8 @@ pub const NO_PREFIX: &str = "no_prefix";
 /// A save would be read from or written to somewhere that isn't the game's.
 pub const OUTSIDE: &str = "outside_game_folders";
 
-/// The files the sync under way may replace, each with the hash of its new content.
-const REPLACING: &str = "phoneFilesBeingReplaced";
+/// By game, the files the sync under way may replace, each with the hash of its new content.
+const REPLACING: &str = "phone-files-being-replaced";
 
 /// The app only hands over a token that is still valid, and is the only one to renew it.
 const NEVER_RENEW_SECONDS: f64 = 24.0 * 60.0 * 60.0;
@@ -44,7 +50,8 @@ const NEVER_RENEW_SECONDS: f64 = 24.0 * 60.0 * 60.0;
 pub enum Step {
     /// Brings the server's save over; never uploads.
     BeforeGame,
-    /// Both ways.
+    /// Both ways. A save missing on the phone only counts as deleted in the game right after a
+    /// `BeforeGame` that went well; otherwise it comes back.
     Sync,
     /// Ends a conflict with the phone's save.
     KeepPhone,
@@ -79,8 +86,9 @@ pub struct Reply {
 
 pub struct Saves {
     ctx: Arc<Ctx>,
-    /// The server and the account are the same for the whole process, so one sync at a time.
-    running: Mutex<()>,
+    /// The games started in step with the server and not synced since. Held during a sync: the
+    /// server and the account are the same for the whole process, so one at a time.
+    started_in_step: Mutex<HashSet<GameId>>,
 }
 
 impl Saves {
@@ -107,20 +115,34 @@ impl Saves {
         hydra_cloud_save::init(ctx(&api, &db));
         Ok(Saves {
             ctx: Arc::new(ctx(&api, &db)),
-            running: Mutex::new(()),
+            started_in_step: Mutex::default(),
         })
     }
 
     pub fn sync(&self, request: &Request) -> Reply {
-        let _one = self.running.lock().unwrap_or_else(PoisonError::into_inner);
-        let result = self.run(request);
+        let mut in_step = self
+            .started_in_step
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let game = GameId::new(&request.shop, &request.object_id);
+        let started_in_step = in_step.remove(&game);
+        let result = self.run(request, &game, started_in_step);
         self.ctx.api.clear_session();
         match result {
-            Ok(result) => Reply {
-                action: Some(result.action.as_str()),
-                state: Some(result.final_state.as_str()),
-                error: None,
-            },
+            Ok(result) => {
+                // when the desktop, too, lets a game upload afterwards
+                if matches!(request.step, Step::BeforeGame)
+                    && result.action != SyncAction::Conflict
+                    && result.final_state != CloudSaveState::Partial
+                {
+                    in_step.insert(game);
+                }
+                Reply {
+                    action: Some(result.action.as_str()),
+                    state: Some(result.final_state.as_str()),
+                    error: None,
+                }
+            }
             Err(error) => Reply {
                 error: Some(error_code(&error)),
                 ..Reply::default()
@@ -128,19 +150,19 @@ impl Saves {
         }
     }
 
-    fn run(&self, request: &Request) -> Result<SyncResult> {
+    fn run(&self, request: &Request, game: &GameId, started_in_step: bool) -> Result<SyncResult> {
+        let ctx = &self.ctx;
         // before anything that needs a connection: the game starts without one too
-        self.undo_unfinished_restore()?;
+        self.undo_unfinished_restore(game)?;
         self.connect(request)?;
-        let game = GameId::new(&request.shop, &request.object_id);
         if !hydra_core::self_hosted::cloud_saves::supports_v2(&game.shop, false) {
             return Err(Error::new(UNSUPPORTED));
         }
         if !launch::prefix_ready_for_restore(&request.prefix) {
             return Err(Error::new(NO_PREFIX));
         }
-        self.ctx.put_game(
-            &game,
+        ctx.put_game(
+            game,
             &json!({
                 "title": request.title,
                 "shop": request.shop,
@@ -150,11 +172,51 @@ impl Saves {
                 "winePrefixPath": request.prefix,
             }),
         )?;
-        let replacing = self.check_folders(&game, request).map_err(offline_or)?;
-        self.ctx.db.put(REPLACING, &replacing)?;
-        let result = self.sync_step(&game, request.step).map_err(offline_or);
-        self.undo_unfinished_restore()?;
+        let analysis = self.analyze(game).map_err(offline_or)?;
+        let replacing = self.check_folders(&analysis, request).map_err(offline_or)?;
+        self.correct_last_sync(game, &analysis, started_in_step)?;
+        ctx.db.put_in(REPLACING, &game.level_key(), &replacing)?;
+        let result = self.sync_step(game, request.step).map_err(offline_or);
+        self.undo_unfinished_restore(game)?;
         result
+    }
+
+    fn analyze(&self, game: &GameId) -> Result<Analysis> {
+        let context = context::game_context(&self.ctx, game, None)?;
+        analyze::analyze(
+            &self.ctx,
+            game,
+            Some(&context),
+            Direction::Bidirectional,
+            Default::default(),
+        )
+    }
+
+    /// The engine deletes a save that was there at the last sync and is gone from one side now,
+    /// whichever side is kept. This leaves only what really was deleted: the server has to be the
+    /// one of the last sync, and the phone has to have had the save when the game started.
+    fn correct_last_sync(
+        &self,
+        game: &GameId,
+        analysis: &Analysis,
+        started_in_step: bool,
+    ) -> Result<()> {
+        let Some(last) = &analysis.anchor else {
+            return Ok(());
+        };
+        if !still_has(analysis.active_remote_snapshot.as_ref(), last) {
+            return anchors::clear(&self.ctx, game);
+        }
+        if started_in_step {
+            return Ok(());
+        }
+        let here: HashSet<_> = analysis.local.files.iter().map(|f| f.file_key()).collect();
+        let all = last.entries.iter().map(|file| file.file_key());
+        let mut last = last.clone();
+        // the engine's own list of files that are on the server and didn't reach this side yet
+        last.unresolved_remote_entry_ids
+            .extend(all.filter(|file| !here.contains(file)));
+        anchors::save(&self.ctx, game, &analysis.environment_id, last)
     }
 
     fn sync_step(&self, game: &GameId, step: Step) -> Result<SyncResult> {
@@ -197,8 +259,11 @@ impl Saves {
     /// follows the save rules it knows and keeps to each rule's folder; this also refuses a rule,
     /// or a link inside that folder, that leads out of the game's own folders. Returns the files
     /// that differ from the server's, with the server's hashes.
-    fn check_folders(&self, game: &GameId, request: &Request) -> Result<Vec<(PathBuf, String)>> {
-        let ctx = &self.ctx;
+    fn check_folders(
+        &self,
+        analysis: &Analysis,
+        request: &Request,
+    ) -> Result<Vec<(PathBuf, String)>> {
         let prefix = Path::new(&request.prefix);
         let allowed: Vec<PathBuf> = [
             prefix.to_path_buf(),
@@ -214,20 +279,12 @@ impl Saves {
                 .is_some_and(|path| allowed.iter().any(|folder| path.starts_with(folder)))
         };
 
-        let context = context::game_context(ctx, game, None)?;
-        let analysis = analyze::analyze(
-            ctx,
-            game,
-            Some(&context),
-            Direction::Bidirectional,
-            Default::default(),
-        )?;
         let targets = match &analysis.remote_manifest {
             Some(manifest) => {
                 restore_plan::resolve_targets(
-                    ctx,
+                    &self.ctx,
                     manifest,
-                    Some(&context.path_context),
+                    Some(&analysis.context.path_context),
                     None,
                     None,
                 )?
@@ -253,12 +310,13 @@ impl Saves {
 
     /// A restore first writes every new file next to its place, then moves each old one aside and
     /// the new one in, and removes the old ones at the end. If the app was killed before the last
-    /// new file was in, this puts all the old ones back, so the game never finds a mix. A file the
-    /// game has written since then stays. The engine only looks after a file when it restores that
-    /// same one again.
-    fn undo_unfinished_restore(&self) -> Result<()> {
+    /// new file was in, this puts all the old ones back and takes out the ones the phone didn't
+    /// have, so the game never finds a mix. A file the game has written since then stays. The
+    /// engine only looks after a file when it restores that same one again.
+    fn undo_unfinished_restore(&self, game: &GameId) -> Result<()> {
         let db = &self.ctx.db;
-        let replacing: Vec<(PathBuf, String)> = db.get(REPLACING).unwrap_or_default();
+        let key = game.level_key();
+        let replacing: Vec<(PathBuf, String)> = db.get_in(REPLACING, &key).unwrap_or_default();
         let files: Vec<_> = replacing
             .iter()
             .filter_map(|(file, hash)| {
@@ -269,24 +327,39 @@ impl Saves {
             })
             .collect();
         let unfinished = files.iter().any(|(_, _, new, _)| new.exists());
-        for (file, hash, _, old) in files.iter().filter(|(.., old)| old.exists()) {
+        for (file, hash, _, old) in &files {
             // when it can't be read, stop with the old one still there
-            let is_new = || Ok(format!("{:x}", Sha256::digest(fs::read(file)?)) == **hash);
-            if !file.exists() || (unfinished && is_new().map_err(storage)?) {
+            let undo = !file.exists() || (unfinished && sha256(file).map_err(storage)? == **hash);
+            if old.exists() && undo {
                 fs::rename(old, file).map_err(storage)?;
-            } else {
+            } else if old.exists() {
                 fs::remove_file(old).map_err(storage)?;
+            } else if undo && file.exists() {
+                fs::remove_file(file).map_err(storage)?;
             }
         }
         // last, because they are what says that it isn't finished
         for (_, _, new, _) in files.iter().filter(|(_, _, new, _)| new.exists()) {
             fs::remove_file(new).map_err(storage)?;
         }
-        Ok(db.delete(REPLACING)?)
+        Ok(db.delete_in(REPLACING, &key)?)
     }
 }
 
-fn storage(error: std::io::Error) -> Error {
+/// Whether the server's save goes on from the last sync. On one server a game's save keeps its id
+/// and its version only goes up. A new or emptied server has none or another one, and an old
+/// backup of it an earlier version.
+fn still_has(save: Option<&RemoteSnapshotSummary>, last: &SyncAnchor) -> bool {
+    save.is_some_and(|save| save.id == last.base_snapshot_id && save.version >= last.base_version)
+}
+
+fn sha256(file: &Path) -> io::Result<String> {
+    let mut hash = Sha256::new();
+    io::copy(&mut File::open(file)?, &mut hash)?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+fn storage(error: io::Error) -> Error {
     Error::new(error.to_string())
 }
 
@@ -325,4 +398,29 @@ fn real_path(path: &Path) -> Option<PathBuf> {
         return None;
     }
     Some(real_path(path.parent()?)?.join(path.file_name()?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_save_that_goes_on_from_the_last_sync_counts() {
+        let last = anchors::new_anchor("pc", "a", 5, "", Vec::new(), Vec::new());
+        let save = |id: &str, version| RemoteSnapshotSummary {
+            id: id.into(),
+            version,
+            created_at: String::new(),
+            updated_at: String::new(),
+            file_count: 0,
+            total_size_bytes: 0,
+            aggregate_hash: String::new(),
+        };
+        assert!(still_has(Some(&save("a", 5)), &last));
+        assert!(still_has(Some(&save("a", 6)), &last));
+        // an old backup, another server, an empty one
+        assert!(!still_has(Some(&save("a", 4)), &last));
+        assert!(!still_has(Some(&save("b", 5)), &last));
+        assert!(!still_has(None, &last));
+    }
 }

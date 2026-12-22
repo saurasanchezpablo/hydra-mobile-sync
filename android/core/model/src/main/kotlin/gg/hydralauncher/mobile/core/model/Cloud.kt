@@ -98,6 +98,7 @@ data class SaveSyncGame(
 enum class SaveSyncStep {
     /** Brings the server's save over; never uploads. */
     BeforeGame,
+    /** A save missing on the phone only counts as deleted in the game right after a [BeforeGame] that went well; otherwise it comes back. */
     BothWays,
     /** Ends a conflict with the phone's save. */
     KeepPhone,

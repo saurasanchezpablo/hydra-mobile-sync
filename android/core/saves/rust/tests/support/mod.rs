@@ -17,7 +17,7 @@ use base64::Engine;
 use hydra_cloud_save::context::game_context;
 use hydra_cloud_save::launch::{self, PreLaunch, PreparedPrefix};
 use hydra_cloud_save::model::{GameId, RestoreManifest, SnapshotRef};
-use hydra_cloud_save::{Ctx, actions, automatic, remote, snapshot};
+use hydra_cloud_save::{Ctx, actions, anchors, automatic, remote, snapshot};
 use hydra_core::api::HydraApi;
 use hydra_core::self_hosted::{self, probe, subscription};
 use hydra_db::{Db, keys};
@@ -262,6 +262,13 @@ impl Pc {
     pub fn add_save_folder(&self, folder: &Path) {
         connect(&self.ctx.db);
         actions::add_custom_path(&self.ctx, &self.game, &folder.to_string_lossy()).unwrap();
+    }
+
+    /// Leaves the server as if it had been installed again, for this game and this PC.
+    pub fn empty_server(&self) {
+        connect(&self.ctx.db);
+        actions::delete_remote_snapshots(&self.ctx, &self.game).unwrap();
+        anchors::clear(&self.ctx, &self.game).unwrap();
     }
 
     /// The snapshot the server has now.

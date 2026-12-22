@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use hydra_saves::{NO_PREFIX, OFFLINE, OUTSIDE, Step};
+use hydra_saves::{NO_PREFIX, OFFLINE, OUTSIDE, Request, Step};
 use support::*;
 
 const RULES: [&str; 3] = [
@@ -186,10 +186,111 @@ fn a_lost_connection_leaves_the_saves_alone_and_the_next_sync_finishes() {
     assert!(cuts >= 8, "only {cuts} of 12 syncs were cut");
 }
 
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_server_without_the_save_never_takes_the_phones() {
+    Connection::start();
+    for (step, reply) in [
+        (Step::BeforeGame, done("none", "local-ahead")),
+        (Step::Sync, done("upload", "synced")),
+    ] {
+        for moved in [true, false] {
+            let (account, game) = (Account::new("empty"), Game::new(&RULES));
+            let (pc, mut phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+            pc.play(|machine| save_everywhere(machine, "PC"));
+            phone.sync(Step::BeforeGame);
+            save_everywhere(&phone.machine, "phone");
+            assert_eq!(phone.sync(Step::Sync), done("upload", "synced"));
+
+            if moved {
+                phone.request.server = std::env::var("HYDRA_E2E_NEW_SERVER").unwrap();
+            } else {
+                pc.empty_server();
+            }
+            assert_eq!(phone.sync(step), reply, "moved: {moved}");
+            assert_eq!(phone.machine.files(), everywhere("phone"), "moved: {moved}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_save_the_server_got_after_losing_the_last_one_is_a_conflict() {
+    Connection::start();
+    let (account, game) = (Account::new("refilled"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    phone.sync(Step::BeforeGame);
+    pc.empty_server();
+    pc.play(|machine| save_everywhere(machine, "an older one"));
+    assert_eq!(phone.sync(Step::BeforeGame), done("conflict", "conflict"));
+    assert_eq!(phone.machine.files(), everywhere("PC"));
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_save_missing_since_before_the_game_isnt_deleted_elsewhere() {
+    let connection = Connection::start();
+    let slot = |machine: &Machine, slot: u32| machine.folder.join(format!("Saves/{slot}.dat"));
+    for choice in [None, Some(Step::KeepPhone), Some(Step::KeepServer)] {
+        let (account, game) = (Account::new("missing"), Game::new(&RULES));
+        let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+        pc.play(|machine| (1..=3).for_each(|at| write(&slot(machine, at), "PC")));
+        phone.sync(Step::BeforeGame);
+
+        // the game was deleted and downloaded again, and starts without a connection
+        fs::remove_dir_all(phone.machine.folder.join("Saves")).unwrap();
+        connection.lose();
+        assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
+        write(&slot(&phone.machine, 1), "phone");
+        connection.restore();
+        if let Some(choice) = choice {
+            pc.play(|machine| write(&slot(machine, 1), "PC again"));
+            assert_eq!(phone.sync(Step::Sync), done("conflict", "conflict"));
+            assert_eq!(phone.sync(choice).state, Some("synced"));
+        } else {
+            assert_eq!(phone.sync(Step::Sync).state, Some("synced"));
+        }
+
+        let first = match choice {
+            Some(Step::KeepServer) => "PC again",
+            _ => "phone",
+        };
+        let expected = [(1, first), (2, "PC"), (3, "PC")]
+            .map(|(at, content)| (format!("game/Saves/{at}.dat"), content.to_string()));
+        assert_eq!(phone.machine.files(), expected.clone().into(), "{choice:?}");
+        pc.start();
+        assert_eq!(pc.machine.files(), expected.into(), "{choice:?}");
+    }
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn a_save_gone_before_a_late_sync_comes_back() {
+    let connection = Connection::start();
+    let (account, game) = (Account::new("late"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    pc.play(|machine| save_everywhere(machine, "PC"));
+    phone.sync(Step::BeforeGame);
+    connection.lose();
+    assert_eq!(phone.sync(Step::Sync), failed(OFFLINE));
+    // the game is deleted and downloaded again before the connection is back
+    let saves = phone.machine.folder.join("Saves");
+    fs::remove_dir_all(&saves).unwrap();
+    fs::create_dir(&saves).unwrap();
+    connection.restore();
+    assert_eq!(phone.sync(Step::Sync).state, Some("synced"));
+    assert_eq!(phone.machine.files(), everywhere("PC"));
+    pc.start();
+    assert_eq!(pc.machine.files(), everywhere("PC"));
+}
+
 const SLOTS: usize = 150;
 
+/// The `old` save doesn't have every slot yet.
 fn slots(progress: &str) -> BTreeMap<String, String> {
     (0..SLOTS)
+        .filter(|slot| progress != "old" || slot % 3 != 0)
         .map(|slot| {
             (
                 format!("users/steamuser/AppData/Roaming/My Game/{slot}.sav"),
@@ -294,6 +395,8 @@ fn a_restore_killed_halfway_is_undone_even_without_a_connection() {
     let folder = slot_folder(&machine);
     let slot = |at: usize| folder.join(format!("{at}.sav"));
 
+    let had_none = (0..SLOTS).filter(|at| at % 3 == 0);
+    assert!(had_none.map(slot).any(|slot| slot.exists()));
     // the names the undo looks for are the engine's own
     let (backups, stages) = (artifacts(&machine, "backup"), artifacts(&machine, "stage"));
     assert!(backups.len() >= SLOTS / 3 && !stages.is_empty());
@@ -335,6 +438,12 @@ fn a_restore_killed_halfway_keeps_the_old_save_of_a_file_it_cant_read() {
     fs::set_permissions(&slot, Permissions::from_mode(0o000)).unwrap();
     assert_eq!(phone.sync(Step::BeforeGame), failed("failed"));
     assert!(artifact(&slot, "backup").exists());
+    // only this game waits for it
+    let other_game = Request {
+        object_id: "1".into(),
+        ..phone.request.clone()
+    };
+    assert_eq!(phone.saves.sync(&other_game), failed(OFFLINE));
 
     fs::set_permissions(&slot, Permissions::from_mode(0o600)).unwrap();
     assert_eq!(phone.sync(Step::BeforeGame), failed(OFFLINE));
@@ -384,7 +493,7 @@ fn a_restore_killed_after_its_last_file_stays() {
             }
             fs::rename(&stage, &slot).unwrap();
         }
-        if at % 2 == 0 {
+        if at % 2 == 0 && backup.exists() {
             fs::remove_file(&backup).unwrap();
         }
     }
