@@ -62,9 +62,9 @@ internal fun isInstaller(exe: File): Boolean = INSTALLERS.matches(exe.nameWithou
  */
 internal fun gameNativeId(folder: File): Int {
     val file = File(folder, GAME_NATIVE_FILE)
-    readGameNativeId(file)?.let { return it }
     val id = abs(folder.absolutePath.hashCode()).takeIf { it > 0 } ?: 1
     try {
+        readGameNativeId(file)?.let { return it }
         if (!file.exists()) file.writeText("""{"appId":$id}""")
     } catch (_: IOException) {
         // GameNative derives the same number from the path when it uses the folder where it is.

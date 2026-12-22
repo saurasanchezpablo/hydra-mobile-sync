@@ -80,4 +80,13 @@ class GameFolderTest {
         assertTrue(gameNativeId(temp.root) > 0)
         assertEquals("not json", file.readText())
     }
+
+    @Test
+    fun aFileThatCannotBeReadStillGivesANumber() {
+        File(temp.root, ".gamenative").apply {
+            writeText("77")
+            setReadable(false)
+        }
+        assertTrue(gameNativeId(temp.root) > 0)
+    }
 }
