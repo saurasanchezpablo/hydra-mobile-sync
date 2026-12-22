@@ -51,6 +51,12 @@ The apps are in testing.
 - Accept Hydra Cloud gifts
 - Keep your cloud saves on your own [hydra-server](https://github.com/GameOneDev/hydra-server) instead, as in the self-hosted desktop launcher (Android for now)
 
+### Downloads (Android only)
+
+- Add your own download sources, kept in step with your hydra-server or Hydra Cloud; the app comes with none
+- See which downloads exist for a game, with their size, date and source
+- Download torrents to `Download/Hydra`, with pause, resume and a queue, and have zip, 7z and rar archives unpacked
+
 ## Repository
 
 | Folder | What it holds |
