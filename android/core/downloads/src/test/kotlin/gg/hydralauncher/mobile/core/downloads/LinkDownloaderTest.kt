@@ -178,22 +178,24 @@ class LinkDownloaderTest {
     }
 
     @Test
-    fun anAddressThatRanOutIsReplaced() = test {
+    fun everyAddressThatRunsOutIsReplaced() = test {
         var asked = 0
-        val source = LinkSource { listOf(RemoteFile(null, null) { address(if (++asked == 1) "/old" else "/game.zip", "game.zip") }) }
-        contents["/old"] = content
-        var isFirst = true
+        val source = LinkSource { listOf(RemoteFile(null, null) { address("/${++asked}", "game.zip") }) }
+        for (path in listOf("/1", "/2", "/3")) contents[path] = content
+        // the first two break off halfway, and have run out by the time it asks again
+        val used = mutableSetOf<String>()
         twist = { path, answer ->
             when {
-                path != "/old" -> answer
-                isFirst -> answer.onResponseBody(SocketEffect.CloseSocket()).also { isFirst = false }
+                path == "/3" -> answer
+                used.add(path) -> answer.onResponseBody(SocketEffect.CloseSocket())
                 else -> MockResponse.Builder().code(403)
             }
         }
         download(source).toList()
         assertDownloaded()
-        assertEquals(2, asked)
-        assertTrue("it went on from there: ${starts()}", starts().single() > 400_000)
+        assertEquals(3, asked)
+        val starts = listOf("/1", "/2", "/3").map { starts(it).first() }
+        assertTrue("each goes on from the last: $starts", starts[1] > 400_000 && starts[2] > starts[1] + 100_000)
     }
 
     @Test

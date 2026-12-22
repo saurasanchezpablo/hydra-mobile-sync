@@ -131,12 +131,14 @@ internal class LinkDownloader(
                 } catch (problem: DownloadProblem) {
                     throw problem
                 } catch (error: IOException) {
-                    val gotFurther = (files[item.key]?.done ?: 0) > before
                     if (error is AddressRefused) {
-                        if (isNew && !gotFurther) throw DownloadProblem(error.failure, cause = error, link = item.link)
+                        if (isNew) throw DownloadProblem(error.failure, cause = error, link = item.link)
                         isNew = true
                         address = null
                     } else {
+                        val gotFurther = (files[item.key]?.done ?: 0) > before
+                        // the new one worked, so it may run out in its turn
+                        if (gotFurther) isNew = false
                         failures = if (gotFurther) 1 else failures + 1
                         if (failures > MAX_FAILURES) throw DownloadProblem(DownloadFailure.Connection, cause = error, link = item.link)
                         progress(speed = 0)
