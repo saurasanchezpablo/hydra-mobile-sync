@@ -258,6 +258,46 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun archivesThatBelongToTheGameStay() = test {
+        torrents.finish.value = setOf(magnet("whole"), magnet("zipped"))
+        // neither can be unpacked, and neither has to be
+        torrents.contents = mapOf("Game/Game.exe" to "1", "Game/data.zip" to "2", "Game/data.rar" to "3")
+        val queue = queue()
+        queue.add("whole")
+        queue.launchRun().join()
+        queue.await("whole", Status.Completed)
+        assertEquals(setOf("Game.exe", "data.zip", "data.rar"), files("whole"))
+
+        torrents.contents = mapOf("Game/game.zip" to "1")
+        archives = mapOf("game.zip" to listOf(entry("Game.exe"), entry("data.zip")), "data.zip" to listOf(entry("level1.map")))
+        queue.add("zipped")
+        queue.launchRun().join()
+        queue.await("zipped", Status.Completed)
+        assertEquals(setOf("Game.exe", "data.zip"), files("zipped"))
+    }
+
+    @Test
+    fun aProgramFromOneArchiveDoesntStopTheOthers() = test {
+        torrents.contents = mapOf("Game/a.zip" to "1", "Game/dlc.zip" to "2")
+        torrents.finish.value = setOf(magnet("a"))
+        archives = mapOf("a.zip" to listOf(entry("Game.exe")))
+        val first = queue()
+        first.add("a")
+        first.launchRun().join()
+        val failed = first.await("a", Status.Failed)
+        assertEquals(setOf("Game.exe", "dlc.zip"), files("a"))
+        while ("dlc.zip" !in File(base, "state/queue.json").readText()) delay(10)
+        scopes.last().coroutineContext[Job]!!.cancelAndJoin()
+
+        archives = mapOf("dlc.zip" to listOf(entry("dlc.txt")))
+        val second = queue()
+        second.resume(failed.id)
+        second.launchRun().join()
+        second.await("a", Status.Completed)
+        assertEquals(setOf("Game.exe", "dlc.txt"), files("a"))
+    }
+
+    @Test
     fun anArchiveCanHoldAnyName() = test {
         torrents.contents = mapOf("Game/game.zip" to "1")
         torrents.finish.value = setOf(magnet("a"))

@@ -15,9 +15,14 @@ class ArchiveSetsTest {
                 listOf("d.zip"),
             ),
             archiveSets(
-                listOf("c.s00", "a.part10.rar", "b.7z.002", "c.r01", "a.part2.rar", "readme.txt", "C.rar", "d.zip", "a.part1.rar", "c.r00", "b.7z.001", "game.exe"),
+                listOf("c.s00", "a.part10.rar", "b.7z.002", "c.r01", "a.part2.rar", "readme.txt", "C.rar", "d.zip", "a.part1.rar", "c.r00", "b.7z.001"),
             ),
         )
+    }
+
+    @Test
+    fun archivesNextToAProgramAreItsOwn() {
+        assertEquals(emptyList<List<String>>(), archiveSets(listOf("Setup.EXE", "data.zip", "data.part1.rar")))
     }
 
     @Test

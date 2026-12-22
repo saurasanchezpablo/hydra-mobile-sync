@@ -30,6 +30,8 @@ internal data class DownloadRecord(
     val queuedAt: Long = 0,
     val totalBytes: Long = 0,
     val doneBytes: Long = 0,
+    /** What each round of unpacking started with: a program that came out of one archive mustn't keep the others packed. */
+    val archives: List<List<String>> = emptyList(),
 ) {
     enum class Step { Download, Unpack, Done }
 

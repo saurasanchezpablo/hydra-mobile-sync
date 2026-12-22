@@ -286,8 +286,11 @@ internal class DownloadQueue(
         val unpacked = File(unpackFolder(record.id), "unpacked")
         // the last process stopped after unpacking an archive, before its files were in place
         if (unpacked.isDirectory) moveInto(unpacked, folder)
-        repeat(UNPACK_PASSES) {
-            val archives = archiveSets(folder.listFiles().orEmpty().filter { it.isFile }.map { it.name })
+        repeat(UNPACK_ROUNDS) { round ->
+            val names = record.archives.getOrNull(round)
+                ?: archiveSets(folder.listFiles().orEmpty().filter { it.isFile }.map { it.name }).flatten()
+                    .also { names -> change(record.id) { it.copy(archives = it.archives + listOf(names)) } }
+            val archives = archiveSets(names.filter { File(folder, it).isFile })
             archives.forEachIndexed { index, names ->
                 val volumes = names.map { File(folder, it) }
                 val size = volumes.sumOf { it.length() }.coerceAtLeast(1)
@@ -364,7 +367,7 @@ internal class DownloadQueue(
     private companion object {
         const val TAG = "Downloads"
         const val FOLDER = "Hydra"
-        const val UNPACK_PASSES = 2
+        const val UNPACK_ROUNDS = 2
         val TorrentId = Regex("""xt=urn:bt[a-z]+:([^&]+)""", RegexOption.IGNORE_CASE)
 
         /** The same torrent can come with different trackers. */

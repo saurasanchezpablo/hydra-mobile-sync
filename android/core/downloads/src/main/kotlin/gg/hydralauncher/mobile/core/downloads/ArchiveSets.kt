@@ -7,9 +7,11 @@ private val Single = Regex(""".+\.(?:zip|7z|rar)""", RegexOption.IGNORE_CASE)
 
 /**
  * The archives among [names], each as its volumes in order: `a.part1.rar, a.part2.rar`,
- * `b.7z.001, b.7z.002`, `c.rar, c.r00, c.r01`, or a file on its own.
+ * `b.7z.001, b.7z.002`, `c.rar, c.r00, c.r01`, or a file on its own. None when there's a program
+ * next to them: then they belong to the game or its installer, which needs them as they are.
  */
 internal fun archiveSets(names: Collection<String>): List<List<String>> {
+    if (names.any { it.endsWith(".exe", ignoreCase = true) }) return emptyList()
     val known = names.mapTo(HashSet()) { it.lowercase() }
     return names.mapNotNull { name ->
         val volume = PartRar.matchEntire(name)?.destructured?.let { (base, number) -> "$base.part.rar" to number.toBigInteger() }
