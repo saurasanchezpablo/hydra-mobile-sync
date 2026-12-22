@@ -17,6 +17,7 @@ import gg.hydralauncher.mobile.core.network.model.DownloadSourceUrlDto
 import gg.hydralauncher.mobile.core.network.model.DownloadSourceUrlsDto
 import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedServer
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -97,18 +98,18 @@ internal class NetworkDownloadSourcesRepository(
 
     override suspend fun refresh(): Boolean = lock.withLock {
         val synced = attemptResult { sync() }.isSuccess
-        register()
+        val registered = register()
         val ids = current().mapNotNull { it.id }
-        val details = if (ids.isEmpty()) emptyList() else attempt { api.downloadSources(DownloadSourceIdsDto(ids)) }
-        val byId = details.orEmpty().associateBy { it.id }
+        val details = if (ids.isEmpty()) emptyList() else attempt { api.downloadSources(DownloadSourceIdsDto(ids)) } ?: return false
+        val byId = details.associateBy { it.id }
         save(
             current().map { source ->
                 val known = byId[source.id]?.let(source::with) ?: source
                 // asked, and still no answer: nothing is being matched
-                if (known.status == null) known.copy(status = UNREADABLE) else known
+                if (known.id != null && known.status == null) known.copy(status = UNREADABLE) else known
             },
         )
-        synced && details != null
+        synced && registered
     }
 
     override suspend fun add(url: String): AddSourceResult {
@@ -135,8 +136,13 @@ internal class NetworkDownloadSourcesRepository(
     }
 
     override suspend fun options(gameId: String): List<DownloadOption> {
-        val ids = current().visibleTo(account.me.value?.id).mapNotNull { it.id }
-        if (ids.isEmpty()) return emptyList()
+        val sources = current().visibleTo(account.me.value?.id)
+        val ids = sources.mapNotNull { it.id }
+        if (ids.isEmpty()) {
+            // "nothing for this game" would be a guess
+            if (sources.any { it.status == null }) throw IOException("Hydra doesn't know the sources yet")
+            return emptyList()
+        }
         // only the first 100, as on the desktop
         return api.downloadOptions(gameId.substringBefore(':'), gameId.substringAfter(':'), ids, take = OPTIONS)
             .filter { it.uris.isNotEmpty() }
@@ -190,12 +196,24 @@ internal class NetworkDownloadSourcesRepository(
         save(kept + unsent.map { it.copy(owner = store.owner, store = store.place) })
     }
 
-    /** Gets Hydra's id for sources that came from a self-hosted server, whose ids are its own. */
-    private suspend fun register() {
+    /**
+     * Gets Hydra's id for sources that came from a self-hosted server, whose ids are its own. A source
+     * is only unreadable when Hydra says so; false when Hydra couldn't be asked.
+     */
+    private suspend fun register(): Boolean {
+        var answered = true
         for (source in current().filter { it.id == null }) {
-            val registered = attempt { api.registerDownloadSource(DownloadSourceUrlDto(source.url)) }?.takeIf { it.id.isNotEmpty() } ?: continue
-            save(current().map { if (it.url == source.url) it.with(registered) else it })
+            val result = attemptResult { api.registerDownloadSource(DownloadSourceUrlDto(source.url)) }
+            val code = (result.exceptionOrNull() as? HttpException)?.code()
+            val refused = code in 400..499 && code != HTTP_TOO_MANY_REQUESTS
+            if (result.isFailure && !refused) {
+                answered = false
+                continue
+            }
+            val registered = result.getOrNull()?.takeIf { it.id.isNotEmpty() }
+            save(current().map { if (it.url != source.url) it else if (registered != null) it.with(registered) else it.copy(status = UNREADABLE) })
         }
+        return answered
     }
 
     private companion object {
@@ -203,6 +221,7 @@ internal class NetworkDownloadSourcesRepository(
         const val HYDRA_CLOUD = "cloud"
         const val OPTIONS = 100
         const val HTTP_NOT_FOUND = 404
+        const val HTTP_TOO_MANY_REQUESTS = 429
         val Uuid = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
     }
 }

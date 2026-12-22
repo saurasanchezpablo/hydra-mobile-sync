@@ -7,6 +7,7 @@ import gg.hydralauncher.mobile.core.model.DownloadSource
 import gg.hydralauncher.mobile.core.network.createHydraApi
 import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedServer
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.util.Collections
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,9 @@ class DownloadSourcesRepositoryTest {
     /** The URLs the account's server lists. */
     private val listed = Collections.synchronizedList(mutableListOf<String>())
     private var listFails = false
+
+    /** Hydra itself is down: the account's list, if a self-hosted server has it, isn't. */
+    private var hydraFails: Int? = null
     private var userId = "Me000001"
     private var subscribed = false
     private var options = "[]"
@@ -54,6 +58,7 @@ class DownloadSourcesRepositoryTest {
                 val path = request.url.encodedPath
                 val body = request.body?.utf8().orEmpty()
                 requests += "${request.method} $path"
+                hydraFails?.let { code -> if ("/profile/" !in path) return error(code) }
                 return when ("${request.method} $path") {
                     "GET /profile/me" -> {
                         val plan = if (subscribed) ""","subscription":{"expiresAt":"2999-01-01T00:00:00.000Z","plan":{"type":"Cloud"}}""" else ""
@@ -176,6 +181,25 @@ class DownloadSourcesRepositoryTest {
         requests.clear()
         repository.refresh()
         assertTrue("POST /download-sources" in requests)
+    }
+
+    @Test
+    fun anOutageDoesntMakeASourceUnreadable() = test {
+        listed += A
+        val repository = repository()
+        for (code in listOf(503, 429)) {
+            hydraFails = code
+            assertFalse(repository.refresh())
+            assertEquals(DownloadSource.Status.Matching, repository.awaitUrls(A).single().status)
+        }
+        // nobody knows yet whether there's anything for this game
+        assertTrue(runCatching { repository.options("steam:10") }.exceptionOrNull() is IOException)
+        hydraFails = null
+        assertTrue(repository.refresh())
+        assertEquals(DownloadSource.Status.Ready, repository.awaitUrls(A).single().status)
+        hydraFails = 503
+        assertFalse(repository.refresh())
+        assertEquals(DownloadSource.Status.Ready, repository.awaitUrls(A).single().status)
     }
 
     @Test
