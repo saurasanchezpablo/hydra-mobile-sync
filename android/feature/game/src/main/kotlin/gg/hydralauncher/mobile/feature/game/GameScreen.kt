@@ -193,6 +193,7 @@ internal fun GameScreen(
     onScreenshotsClick: (gameId: String, title: String, mine: Boolean) -> Unit,
     onRankingClick: (gameId: String, title: String, coverUrl: String?, period: LeaderboardPeriod, scope: LeaderboardScope, metricId: String) -> Unit,
     onRecompilationClick: (objectId: String, slug: String) -> Unit,
+    onDownloadOptionsClick: (Game) -> Unit,
     gameMenu: @Composable (gameId: String, open: Boolean, onOpened: () -> Unit) -> Unit,
     playSection: @Composable (game: Game) -> Unit,
     onNextSuggestion: (gameId: String) -> Unit = {},
@@ -308,6 +309,7 @@ internal fun GameScreen(
                 recompilationsViewModel.retry()
             },
             onGameClick = onGameClick,
+            onDownloadOptionsClick = onDownloadOptionsClick,
             onAddToLibrary = {
                 if (!account.signedIn) {
                     promptSignIn(signInToAdd)
@@ -387,6 +389,7 @@ internal fun GameContent(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onGameClick: (String) -> Unit,
+    onDownloadOptionsClick: (Game) -> Unit,
     onAddToLibrary: () -> Unit,
     onOptionsClick: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -464,6 +467,7 @@ internal fun GameContent(
                             listState = listState,
                             bar = bar,
                             onAddToLibrary = onAddToLibrary,
+                            onDownloadOptionsClick = onDownloadOptionsClick,
                             onProfileClick = onProfileClick,
                             onSeeAllAchievements = onSeeAllAchievements,
                             onSeeAllReviews = onSeeAllReviews,
@@ -544,6 +548,7 @@ private fun GameDetailsList(
     recompilationsSection: (@Composable () -> Unit)?,
     listState: androidx.compose.foundation.lazy.LazyListState,
     bar: HeroBarState,
+    onDownloadOptionsClick: (Game) -> Unit,
     onAddToLibrary: () -> Unit,
     onProfileClick: (UserSummary) -> Unit,
     onSeeAllAchievements: () -> Unit,
@@ -615,6 +620,7 @@ private fun GameDetailsList(
             )
         }
         item(key = "play") { playSection(details.game) }
+        item(key = "download-options") { DownloadOptionsRow(onClick = { onDownloadOptionsClick(details.game) }) }
         if (details.media.isNotEmpty()) {
             item(key = "media") { MediaCarousel(details.media, unmetered, Modifier.padding(top = SectionGap)) }
         }
@@ -1047,6 +1053,21 @@ private fun AddToLibraryButton(accent: AccentColors, enabled: Boolean, onClick: 
             color = accent.content,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun DownloadOptionsRow(onClick: () -> Unit) {
+    HydraCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), onClick = onClick) {
+        Row(
+            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(HydraIcons.Download, contentDescription = null, tint = HydraColors.Body, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.game_download_options), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Icon(HydraIcons.ChevronRight, contentDescription = null, tint = HydraColors.Secondary, modifier = Modifier.size(18.dp))
+        }
     }
 }
 

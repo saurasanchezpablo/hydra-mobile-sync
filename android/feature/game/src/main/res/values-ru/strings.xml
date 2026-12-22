@@ -2,6 +2,7 @@
 <resources>
     <string name="game_back">Назад</string>
     <string name="game_add_to_library">Добавить в библиотеку</string>
+    <string name="game_download_options">Варианты загрузки</string>
     <string name="game_options">Параметры игры</string>
     <string name="game_added_snackbar">Добавлено в библиотеку</string>
     <string name="game_add_failed">Не удалось добавить игру в библиотеку. Попробуйте ещё раз.</string>

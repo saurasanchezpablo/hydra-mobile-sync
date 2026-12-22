@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.data.repository
 
 import gg.hydralauncher.mobile.core.model.AccountPage
 import gg.hydralauncher.mobile.core.model.AddResult
+import gg.hydralauncher.mobile.core.model.AddSourceResult
 import gg.hydralauncher.mobile.core.model.AppIcon
 import gg.hydralauncher.mobile.core.model.ArtworkKind
 import gg.hydralauncher.mobile.core.model.ArtworkOption
@@ -32,6 +33,8 @@ import gg.hydralauncher.mobile.core.model.CommentsPolicy
 import gg.hydralauncher.mobile.core.model.ComparisonResult
 import gg.hydralauncher.mobile.core.model.ConversationPaging
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
+import gg.hydralauncher.mobile.core.model.DownloadOption
+import gg.hydralauncher.mobile.core.model.DownloadSource
 import gg.hydralauncher.mobile.core.model.EmulatorSave
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendPage
@@ -40,6 +43,7 @@ import gg.hydralauncher.mobile.core.model.FriendStreak
 import gg.hydralauncher.mobile.core.model.Game
 import gg.hydralauncher.mobile.core.model.GameCollection
 import gg.hydralauncher.mobile.core.model.GameDetails
+import gg.hydralauncher.mobile.core.model.GameDownload
 import gg.hydralauncher.mobile.core.model.GameStats
 import gg.hydralauncher.mobile.core.model.HydraNotification
 import gg.hydralauncher.mobile.core.model.LeaderboardBundle
@@ -89,6 +93,7 @@ import gg.hydralauncher.mobile.core.model.ScreenshotSort
 import gg.hydralauncher.mobile.core.model.SelfHostedServerStatus
 import gg.hydralauncher.mobile.core.model.SouvenirPage
 import gg.hydralauncher.mobile.core.model.SouvenirSort
+import gg.hydralauncher.mobile.core.model.StartDownloadResult
 import gg.hydralauncher.mobile.core.model.TrailerAutoplay
 import gg.hydralauncher.mobile.core.model.UserProfile
 import gg.hydralauncher.mobile.core.model.UserSettings
@@ -483,6 +488,61 @@ interface CloudRepository {
         const val BACKUPS_PER_GAME = 4
         const val BACKUP_LABEL_MAX = 255
     }
+}
+
+/** The sources the user gets downloads from. The app comes with none. */
+interface DownloadSourcesRepository {
+    /** Newest first. */
+    val sources: StateFlow<List<DownloadSource>>
+
+    /**
+     * Brings the list in line with the account's, on the self-hosted server or Hydra Cloud, and
+     * reads the sources' state again. With neither, the list stays on this device. False when a
+     * request failed.
+     */
+    suspend fun refresh(): Boolean
+
+    suspend fun add(url: String): AddSourceResult
+
+    /** False when it's in the account and couldn't be removed there: the source then stays. */
+    suspend fun remove(source: DownloadSource): Boolean
+
+    /** What the sources offer for [gameId], newest first, with the ones the app can't download yet last. */
+    suspend fun options(gameId: String): List<DownloadOption>
+}
+
+/** The games downloaded to this device: one at a time, the rest wait in a queue. */
+interface DownloadsRepository {
+    val downloads: StateFlow<List<GameDownload>>
+
+    /** False on phones the torrent engine can't run on. */
+    val supported: Boolean
+
+    /** Off by default: downloads then wait for Wi-Fi. */
+    val mobileDataAllowed: StateFlow<Boolean>
+
+    suspend fun setMobileDataAllowed(allowed: Boolean)
+
+    /** Queues the torrent in [magnet] for a game. [sizeBytes] is what its source says, if anything. */
+    suspend fun start(
+        gameId: String,
+        gameTitle: String,
+        coverUrl: String?,
+        optionTitle: String,
+        sizeBytes: Long?,
+        magnet: String,
+    ): StartDownloadResult
+
+    suspend fun pause(id: String)
+
+    /** Continues a paused download, or tries a failed one again, after the ones already waiting. */
+    suspend fun resume(id: String)
+
+    /** Stops the download if it's running, and deletes its files. */
+    suspend fun delete(id: String)
+
+    /** Picks the queue up again if the system stopped it. Call it while the app is on screen. */
+    suspend fun resumeQueue()
 }
 
 interface LeaderboardsRepository {

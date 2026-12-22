@@ -2,6 +2,7 @@
 <resources>
     <string name="game_back">Atrás</string>
     <string name="game_add_to_library">Añadir a la biblioteca</string>
+    <string name="game_download_options">Opciones de descarga</string>
     <string name="game_options">Opciones del juego</string>
     <string name="game_added_snackbar">Añadido a tu biblioteca</string>
     <string name="game_add_failed">No se pudo añadir este juego a tu biblioteca. Inténtalo de nuevo.</string>

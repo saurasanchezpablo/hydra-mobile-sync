@@ -17,6 +17,7 @@ import gg.hydralauncher.mobile.core.model.NotificationKind
 import gg.hydralauncher.mobile.core.model.UserSummary
 import gg.hydralauncher.mobile.core.ui.isSettled
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
+import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDownloads
 import gg.hydralauncher.mobile.feature.friends.navigation.navigateToConversation
 import gg.hydralauncher.mobile.feature.friends.navigation.navigateToOfficialChat
 import gg.hydralauncher.mobile.feature.game.navigation.navigateToGame
@@ -31,6 +32,7 @@ sealed interface PushTarget {
     data object OfficialChat : PushTarget
     data class Notification(val kind: NotificationKind) : PushTarget
     data object FriendRequests : PushTarget
+    data object Downloads : PushTarget
 }
 
 @Composable
@@ -49,6 +51,7 @@ internal fun PushNavigationEffect(
             is PushTarget.Conversation -> navController.navigateToConversation(current.friend)
             PushTarget.OfficialChat -> navController.navigateToOfficialChat()
             PushTarget.FriendRequests -> onFriendRequestsClick()
+            PushTarget.Downloads -> navController.navigateToDownloads()
             is PushTarget.Notification -> {
                 val opened = openNotificationTarget(
                     current.kind,

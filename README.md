@@ -51,6 +51,12 @@ The apps are in testing.
 - Accept Hydra Cloud gifts
 - Keep your cloud saves on your own [hydra-server](https://github.com/GameOneDev/hydra-server) instead, as in the self-hosted desktop launcher (Android for now)
 
+### Downloads (Android only)
+
+- Add your own download sources, kept in step with your hydra-server or Hydra Cloud; the app comes with none
+- See which downloads exist for a game, with their size, date and source
+- Download torrents to `Download/Hydra`, with pause, resume and a queue, and have zip, 7z and rar archives unpacked
+
 ### Play on the phone (Android)
 
 - Run a Windows game from its page, from a folder on the phone, with the player built into the app ([Amphora](https://github.com/amphora-dev/amphora)) or in the [GameNative](https://github.com/utkarshdalal/GameNative) app; you choose for each game

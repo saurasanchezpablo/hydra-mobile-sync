@@ -7,4 +7,6 @@
     <exclude domain="file" path="amphora/" />
     <exclude domain="file" path="covers/" />
     <exclude domain="sharedpref" path="hydra_play.xml" />
+    <exclude domain="file" path="downloads/" />
+    <exclude domain="file" path="download-sources.json" />
 </full-backup-content>

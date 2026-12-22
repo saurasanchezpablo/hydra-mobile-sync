@@ -75,6 +75,8 @@ internal fun SettingsScreen(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onSectionClick: (SettingsSection) -> Unit,
     onCloudSavesClick: () -> Unit,
+    onDownloadsClick: () -> Unit,
+    onDownloadSourcesClick: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,6 +96,8 @@ internal fun SettingsScreen(
         onMyProfileClick = onMyProfileClick,
         onSectionClick = onSectionClick,
         onCloudSavesClick = onCloudSavesClick,
+        onDownloadsClick = onDownloadsClick,
+        onDownloadSourcesClick = onDownloadSourcesClick,
         onSelfHostedClick = {
             selfHostedInvalid = false
             editingSelfHosted = true
@@ -119,6 +123,8 @@ internal fun SettingsContent(
     onMyProfileClick: (me: UserSummary) -> Unit,
     onSectionClick: (SettingsSection) -> Unit,
     onCloudSavesClick: () -> Unit,
+    onDownloadsClick: () -> Unit,
+    onDownloadSourcesClick: () -> Unit,
     onSelfHostedClick: () -> Unit,
     onSignOut: () -> Unit,
 ) {
@@ -170,8 +176,15 @@ internal fun SettingsContent(
                         }
                     }
                     item {
+                        HydraCard(Modifier.fillMaxWidth().padding(top = if (uiState.signedIn) 12.dp else 8.dp)) {
+                            SettingsRow(icon = HydraIcons.Download, title = stringResource(R.string.settings_downloads), onClick = onDownloadsClick)
+                            HydraDivider()
+                            SettingsRow(icon = HydraIcons.Globe, title = stringResource(R.string.settings_download_sources), onClick = onDownloadSourcesClick)
+                        }
+                    }
+                    item {
                         val sections = SettingsSection.entries.filter { uiState.signedIn || !it.needsAccount }
-                        HydraCard(Modifier.fillMaxWidth().padding(top = if (uiState.signedIn) 24.dp else 8.dp)) {
+                        HydraCard(Modifier.fillMaxWidth().padding(top = 24.dp)) {
                             sections.forEachIndexed { index, section ->
                                 if (index > 0) HydraDivider()
                                 SettingsRow(

@@ -23,6 +23,20 @@ own.
 - The Gradle wrapper (android/gradlew, android/gradlew.bat and
   android/gradle/wrapper/): Apache License 2.0.
 
+The Android app also carries two native libraries, built by their authors:
+
+- libtorrent4j (https://github.com/aldenml/libtorrent4j), Copyright (c)
+  2018-2025 Alden Torres: MIT License. It contains libtorrent
+  (https://github.com/arvidn/libtorrent), Copyright (c) 2003-2020 Arvid
+  Norberg, BSD 3-Clause License; Boost, Boost Software License 1.0; and
+  OpenSSL, Apache License 2.0.
+- libarchive-android (https://github.com/zhanghai/libarchive-android),
+  Copyright 2023 Google LLC: Apache License 2.0. It contains libarchive
+  (https://github.com/libarchive/libarchive), Copyright (c) 2003-2018 Tim
+  Kientzle, BSD 2-Clause License; bzip2, its own BSD-style license; LZ4 and
+  Zstandard, BSD licenses; Mbed TLS, Apache License 2.0; and liblzma from XZ
+  Utils, BSD Zero Clause License.
+
 Libraries that Gradle and Swift Package Manager download at build time keep
 their own licenses too. android/gradle/libs.versions.toml and the packages of
 ios/Hydra.xcodeproj list them.

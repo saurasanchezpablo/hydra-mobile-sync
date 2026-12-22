@@ -142,6 +142,10 @@ class HydraAppViewModel @Inject constructor(
     private val pushTargetState = MutableStateFlow<PushTarget?>(null)
     val pushTarget: StateFlow<PushTarget?> = pushTargetState.asStateFlow()
 
+    fun openDownloads() {
+        pushTargetState.value = PushTarget.Downloads
+    }
+
     fun openPush(data: Map<String, String>) {
         PUSH_KINDS.firstOrNull { it == data[PushMessage.KIND] }?.let(analytics::pushOpened)
         viewModelScope.launch {

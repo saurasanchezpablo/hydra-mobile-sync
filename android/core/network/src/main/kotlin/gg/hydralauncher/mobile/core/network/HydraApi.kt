@@ -30,6 +30,11 @@ import gg.hydralauncher.mobile.core.network.model.CombinedAchievementsDto
 import gg.hydralauncher.mobile.core.network.model.CreateCollectionRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewAnswerRequestDto
 import gg.hydralauncher.mobile.core.network.model.CreateReviewRequestDto
+import gg.hydralauncher.mobile.core.network.model.DownloadOptionDto
+import gg.hydralauncher.mobile.core.network.model.DownloadSourceDto
+import gg.hydralauncher.mobile.core.network.model.DownloadSourceIdsDto
+import gg.hydralauncher.mobile.core.network.model.DownloadSourceUrlDto
+import gg.hydralauncher.mobile.core.network.model.DownloadSourceUrlsDto
 import gg.hydralauncher.mobile.core.network.model.EmulationSaveDto
 import gg.hydralauncher.mobile.core.network.model.EmulationSaveLabelDto
 import gg.hydralauncher.mobile.core.network.model.EpicShopDetailsDto
@@ -54,6 +59,7 @@ import gg.hydralauncher.mobile.core.network.model.OfficialMarkReadRequestDto
 import gg.hydralauncher.mobile.core.network.model.OfficialMessagesDto
 import gg.hydralauncher.mobile.core.network.model.OwnedGameDto
 import gg.hydralauncher.mobile.core.network.model.PlayActivityDto
+import gg.hydralauncher.mobile.core.network.model.ProfileDownloadSourceDto
 import gg.hydralauncher.mobile.core.network.model.ProfileImageUploadDto
 import gg.hydralauncher.mobile.core.network.model.ProtonDbDto
 import gg.hydralauncher.mobile.core.network.model.RealtimeTokenDto
@@ -605,6 +611,37 @@ interface HydraApi {
 
     @DELETE("profile/emulation-saves/{id}")
     suspend fun deleteEmulationSave(@Path("id") id: String)
+
+    /** The sources kept for the account: on the self-hosted server when one is set, else on Hydra Cloud. */
+    @GET("profile/download-sources")
+    suspend fun profileDownloadSources(): List<ProfileDownloadSourceDto>
+
+    @POST("profile/download-sources")
+    suspend fun addProfileDownloadSources(@Body request: DownloadSourceUrlsDto)
+
+    /** [url] is for the self-hosted server, which doesn't know the ids Hydra gives sources. */
+    @DELETE("profile/download-sources")
+    suspend fun deleteProfileDownloadSource(
+        @Query("downloadSourceId") id: String,
+        @Query("url") url: String,
+        @Query("all") all: Boolean = false,
+    )
+
+    /** Registers a source with Hydra, which reads it and matches its downloads to games. */
+    @POST("download-sources")
+    suspend fun registerDownloadSource(@Body request: DownloadSourceUrlDto): DownloadSourceDto
+
+    @POST("download-sources/sync")
+    suspend fun downloadSources(@Body request: DownloadSourceIdsDto): List<DownloadSourceDto>
+
+    @GET("games/{shop}/{objectId}/download-sources")
+    suspend fun downloadOptions(
+        @Path("shop") shop: String,
+        @Path("objectId") objectId: String,
+        @Query("downloadSourceIds[]") sourceIds: List<String>,
+        @Query("take") take: Int,
+        @Query("skip") skip: Int = 0,
+    ): List<DownloadOptionDto>
 
     @GET("cloud-gifts/{id}")
     suspend fun cloudGift(@Path("id") id: String): CloudGiftDto
