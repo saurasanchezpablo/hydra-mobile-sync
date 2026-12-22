@@ -97,7 +97,7 @@ internal class PlayViewModel @Inject constructor(
                 if (it?.exe == program.path) {
                     it.copy(folder = folder.path, gameNativeId = null)
                 } else {
-                    PlaySetup(folder.path, program.path, it?.player ?: fallback)
+                    setupWith(it, folder, program, fallback)
                 }
             }
             val setup = store.setups.value.getValue(gameId)
@@ -115,7 +115,7 @@ internal class PlayViewModel @Inject constructor(
             val fallback = defaultPlayer()
             _programs.value = found
             // Not over a folder chosen in the meantime.
-            store.update(gameId) { if (it == before) PlaySetup(folder.path, program.path, it?.player ?: fallback) else it }
+            store.update(gameId) { if (it == before) setupWith(it, folder, program, fallback) else it }
         }
     }
 
@@ -126,9 +126,10 @@ internal class PlayViewModel @Inject constructor(
         _folderError.value = reason
     }
 
-    /** Another program has its own saves and play time in the built-in player, so it links anew. */
-    fun chooseProgram(gameId: String, program: File) =
-        store.update(gameId) { if (it?.exe == program.path) it else it?.copy(exe = program.path, engineGameId = null, reportedSeconds = 0) }
+    /** Another program has its own play time in the built-in player, so it links anew. */
+    fun chooseProgram(gameId: String, program: File) = store.update(gameId) {
+        if (it?.exe == program.path) it else it?.copy(exe = program.path, engineGameId = null, reportedSeconds = 0, prefixId = it.prefix)
+    }
 
     fun choosePlayer(gameId: String, player: GamePlayer) {
         store.update(gameId) { it?.copy(player = player) }

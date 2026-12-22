@@ -57,7 +57,7 @@ internal fun findPrograms(folder: File): List<File> = folder.walkTopDown()
     .toList()
 
 /**
- * Keeps the program chosen before, if it's still there: its saves in the built-in player are tied to it.
+ * Keeps the program chosen before, if it's still there: its play time in the built-in player is tied to it.
  * Not an installer, which may have just put the game in this folder.
  */
 internal fun pickProgram(found: List<File>, current: String?): File? =

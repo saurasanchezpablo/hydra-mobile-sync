@@ -93,7 +93,7 @@ internal class HydraPlayer @Inject constructor(
         // The game can read Hydra's own files, and older versions kept the sign-in cookies there.
         clearWebData()
         val result = sdk.sessions.launch(
-            target = LaunchTarget.Play(game),
+            target = LaunchTarget.Play(game.copy(prefixId = store.setups.value[gameId]?.prefix ?: game.prefixId)),
             hostActivity = activity,
             // The first start takes a while, and Android refuses to open a game over another app.
             awaitReadyToPresent = { activity.lifecycle.awaitResumed() },
@@ -108,10 +108,7 @@ internal class HydraPlayer @Inject constructor(
         }
     }
 
-    /**
-     * The setup's program in the player's own list, added the first time; null if the player refuses it.
-     * Each program keeps its own saves there.
-     */
+    /** The setup's program in the player's own list, added the first time; null if the player refuses it. */
     private suspend fun engineGame(sdk: AmphoraSdk, gameId: String, setup: PlaySetup, title: String): EngineGame? {
         val known = sdk.library.games.filterNotNull().first().firstOrNull { it.id == setup.engineGameId }
         if (known != null) return known
@@ -125,7 +122,7 @@ internal class HydraPlayer @Inject constructor(
         }
         sdk.library.rename(game.id, title)
         // Counts from here. Going back to a program used before drops its time that wasn't sent yet.
-        store.update(gameId) { it?.copy(engineGameId = game.id, reportedSeconds = game.playSeconds) }
+        store.update(gameId) { it?.copy(engineGameId = game.id, reportedSeconds = game.playSeconds, prefixId = it.prefix) }
         return sdk.library.find(game.id) ?: game
     }
 }
