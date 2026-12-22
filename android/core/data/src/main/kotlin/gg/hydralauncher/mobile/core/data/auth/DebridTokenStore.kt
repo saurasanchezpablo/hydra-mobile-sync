@@ -13,6 +13,8 @@ import javax.inject.Singleton
 internal interface DebridTokenStore {
     /** Null when there's none. Throws an [IOException] when it can't be read right now. */
     fun read(service: DebridService): String?
+
+    /** Throws when it can't be stored. */
     fun write(service: DebridService, token: String)
     fun clear(service: DebridService)
 }
@@ -33,7 +35,7 @@ internal class EncryptedDebridTokenStore @Inject constructor(
     }
 
     override fun write(service: DebridService, token: String) {
-        prefs.edit().putString(key(service), sealToken(token, cipher)).commit()
+        if (!prefs.edit().putString(key(service), sealToken(token, cipher)).commit()) throw IOException("The token couldn't be written")
     }
 
     override fun clear(service: DebridService) {

@@ -102,5 +102,6 @@
     <string name="debrid_token_page">Abrir a página com meu token</string>
     <string name="debrid_token_rejected">%1$s recusa este token. Copie-o de novo da página dele.</string>
     <string name="debrid_token_unreachable">Não foi possível conectar a %1$s, então o token não foi salvo. Verifique sua conexão e tente novamente.</string>
+    <string name="debrid_token_not_saved">%1$s aceita este token, mas este celular não conseguiu salvá-lo. Tente novamente e, se não funcionar, reinicie o celular.</string>
     <string name="debrid_save">Salvar</string>
 </resources>

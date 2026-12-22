@@ -7,6 +7,7 @@ import gg.hydralauncher.mobile.core.model.DebridService
 import gg.hydralauncher.mobile.core.model.SetTokenResult
 import gg.hydralauncher.mobile.core.network.debrid.createDebridApis
 import java.io.IOException
+import java.security.ProviderException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ class NetworkDebridRepositoryTest {
         var broken = false
         override fun read(service: DebridService) = if (broken) throw IOException("busy") else saved[service]
         override fun write(service: DebridService, token: String) {
+            if (broken) throw ProviderException("The Keystore is busy")
             saved[service] = token
         }
 
@@ -112,6 +114,16 @@ class NetworkDebridRepositoryTest {
         assertTrue(tokens.saved.isEmpty())
         answers["/ad/v4/user"] = 200 to "<html>maintenance</html>"
         assertEquals(SetTokenResult.Unreachable, repository.setToken(DebridService.AllDebrid, GOOD))
+    }
+
+    @Test
+    fun aTokenThePhoneCantStoreIsntSaved() = test {
+        answers["/rd/user"] = 200 to """{"type":"premium","premium":100}"""
+        val repository = repository()
+        tokens.broken = true
+        assertEquals(SetTokenResult.NotSaved, repository.setToken(DebridService.RealDebrid, GOOD))
+        tokens.broken = false
+        assertNull(repository.token(DebridService.RealDebrid))
     }
 
     @Test

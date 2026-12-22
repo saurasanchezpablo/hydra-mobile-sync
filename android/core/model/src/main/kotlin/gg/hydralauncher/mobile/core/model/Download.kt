@@ -87,7 +87,14 @@ data class DebridAccount(
     }
 }
 
-enum class SetTokenResult { Saved, Rejected, Unreachable }
+enum class SetTokenResult {
+    Saved,
+    Rejected,
+    Unreachable,
+
+    /** The service takes it, but the phone couldn't store it. */
+    NotSaved,
+}
 
 /** What has to be there before a [DownloadWay] can be used. */
 enum class DownloadNeed { DebridToken, SignIn, HydraCloud }

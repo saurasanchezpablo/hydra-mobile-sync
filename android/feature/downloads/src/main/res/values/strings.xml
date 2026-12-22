@@ -102,5 +102,6 @@
     <string name="debrid_token_page">Open the page with my token</string>
     <string name="debrid_token_rejected">%1$s rejects this token. Copy it again from its page.</string>
     <string name="debrid_token_unreachable">%1$s can\'t be reached, so the token wasn\'t saved. Check your connection and try again.</string>
+    <string name="debrid_token_not_saved">%1$s accepts this token, but this phone couldn\'t store it. Try again, and restart the phone if that doesn\'t help.</string>
     <string name="debrid_save">Save</string>
 </resources>

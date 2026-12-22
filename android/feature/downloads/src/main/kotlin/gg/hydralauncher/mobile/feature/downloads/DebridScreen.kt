@@ -160,6 +160,7 @@ private fun TokenDialog(service: DebridService, saving: Boolean, error: SetToken
                 when (error) {
                     SetTokenResult.Rejected -> R.string.debrid_token_rejected
                     SetTokenResult.Unreachable -> R.string.debrid_token_unreachable
+                    SetTokenResult.NotSaved -> R.string.debrid_token_not_saved
                     else -> null
                 }?.let { Text(stringResource(it, service.title), style = MaterialTheme.typography.bodySmall, color = HydraColors.ErrorText) }
                 TextButton(onClick = { runCatching { uriHandler.openUri(service.tokenPage) } }, contentPadding = PaddingValues(0.dp)) {

@@ -66,7 +66,8 @@ internal class NetworkDebridRepository @Inject constructor(
         if (clean.isEmpty() || clean.any { it !in '!'..'~' }) return SetTokenResult.Rejected
         val account = ask(service, clean) ?: return SetTokenResult.Unreachable
         if (account.state == State.Rejected) return SetTokenResult.Rejected
-        withContext(Dispatchers.IO) { tokens.write(service, clean) }
+        // the Keystore can refuse, or the disk be full
+        attemptResult { withContext(Dispatchers.IO) { tokens.write(service, clean) } }.onFailure { return SetTokenResult.NotSaved }
         show(account)
         return SetTokenResult.Saved
     }

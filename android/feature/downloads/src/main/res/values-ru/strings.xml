@@ -103,5 +103,6 @@
     <string name="debrid_token_page">Открыть страницу с моим токеном</string>
     <string name="debrid_token_rejected">%1$s отклоняет этот токен. Скопируйте его со страницы ещё раз.</string>
     <string name="debrid_token_unreachable">%1$s недоступен, поэтому токен не сохранён. Проверьте подключение и повторите.</string>
+    <string name="debrid_token_not_saved">%1$s принимает этот токен, но телефон не смог его сохранить. Повторите попытку, а если не поможет, перезагрузите телефон.</string>
     <string name="debrid_save">Сохранить</string>
 </resources>
