@@ -89,6 +89,9 @@ class GameFolderTest {
         assertFalse(needsFiles(setup(downloaded, "Celeste.exe"), downloaded))
         // Downloaded again after deleting it, with another program.
         assertTrue(needsFiles(setup(downloaded, "Old.exe"), downloaded))
+        // The newer download, once the older one is deleted.
+        assertFalse(needsFiles(setup(downloaded, "Celeste.exe"), File(temp.root, "Celeste (2)")))
+        assertTrue(needsFiles(setup(downloaded, "Old.exe"), File(temp.root, "Celeste (2)")))
         // Chosen by hand, maybe on a memory card that isn't in right now.
         assertFalse(needsFiles(setup(File("/storage/1A2B-3C4D/Celeste"), "Celeste.exe"), downloaded))
     }

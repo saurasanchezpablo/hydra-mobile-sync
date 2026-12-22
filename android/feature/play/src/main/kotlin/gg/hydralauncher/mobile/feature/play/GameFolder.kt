@@ -40,9 +40,9 @@ internal fun pickedFolder(authority: String?, documentId: String, primaryStorage
 internal fun finishedFolder(downloads: List<GameDownload>, gameId: String): String? =
     downloads.lastOrNull { it.gameId == gameId && it.status == GameDownload.Status.Completed }?.folder
 
-/** Whether a finished download in [folder] sets the game up: nothing did yet, or it takes the place of one that was deleted. */
+/** Whether a finished download in [folder] sets the game up: nothing did yet, or another download did and was deleted. */
 internal fun needsFiles(setup: PlaySetup?, folder: File): Boolean =
-    setup == null || (setup.folder == folder.path && !File(setup.exe).isFile)
+    setup == null || (File(setup.folder).parentFile == folder.parentFile && !File(setup.exe).isFile)
 
 /** The programs in [folder] that may start the game, best guess first and installers last. */
 internal fun findPrograms(folder: File): List<File> = folder.walkTopDown()
