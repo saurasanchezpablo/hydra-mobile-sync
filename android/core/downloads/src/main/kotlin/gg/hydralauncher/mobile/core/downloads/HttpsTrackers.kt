@@ -44,15 +44,19 @@ internal class HttpsTrackers(client: OkHttpClient) {
         trackers.mapNotNull { it.toHttpUrlOrNull() }.filter { it.isHttps }.distinct().take(MAX_TRACKERS).forEach { tracker ->
             launch {
                 var isFirst = true
+                var failures = 0
                 while (true) {
                     val wait = try {
-                        ask(tracker, session, torrent, peerId, isFirst).also { isFirst = false }
+                        ask(tracker, session, torrent, peerId, isFirst).also {
+                            isFirst = false
+                            failures = 0
+                        }
                     } catch (cancellation: CancellationException) {
                         throw cancellation
                     } catch (error: Exception) {
                         // only the host: a private tracker's address has the user's key in it
                         Log.w(TAG, "Tracker ${tracker.host} failed: $error")
-                        RETRY
+                        trackerRetry(++failures)
                     }
                     delay(wait)
                 }
@@ -110,12 +114,14 @@ internal class HttpsTrackers(client: OkHttpClient) {
         const val PEER_ID_LENGTH = 20
         const val MAX_TRACKERS = 20
         const val MAX_ANSWER_BYTES = 256L * 1024
-        val RETRY = 1.minutes
     }
 }
 
 private const val MAX_PEERS = 200
 private const val MAX_DEPTH = 8
+
+/** How long to leave a tracker alone after it failed [failures] times in a row: a minute, then twice as long each time. */
+internal fun trackerRetry(failures: Int): Duration = (1.minutes * (1 shl (failures - 1).coerceIn(0, 5))).coerceAtMost(30.minutes)
 
 internal class TrackerAnswer(
     /** Addresses and ports. */

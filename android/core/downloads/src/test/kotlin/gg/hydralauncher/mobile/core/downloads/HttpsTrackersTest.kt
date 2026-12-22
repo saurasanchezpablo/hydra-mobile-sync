@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.core.downloads
 
 import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import okio.Buffer
 import org.junit.Assert.assertEquals
@@ -25,6 +26,12 @@ class HttpsTrackersTest {
     fun asksAgainAtASensiblePace() {
         assertEquals(60.seconds, answer("d8:intervali-5ee").interval)
         assertEquals(7200.seconds, answer("d8:intervali${Long.MAX_VALUE}ee").interval)
+    }
+
+    @Test
+    fun asksATrackerThatKeepsFailingLessAndLessOften() {
+        assertEquals(listOf(1, 2, 4, 8, 16, 30, 30).map { it.minutes }, (1..7).map(::trackerRetry))
+        assertEquals(30.minutes, trackerRetry(Int.MAX_VALUE))
     }
 
     @Test
