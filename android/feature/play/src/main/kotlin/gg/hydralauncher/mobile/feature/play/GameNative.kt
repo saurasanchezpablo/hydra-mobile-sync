@@ -27,8 +27,9 @@ internal class GameNative @Inject constructor(@ApplicationContext private val co
         return start(activity, playIntent(id))
     }
 
-    fun open(activity: Activity): PlayResult =
-        context.packageManager.getLaunchIntentForPackage(PACKAGE)?.let { start(activity, it) } ?: PlayResult.NeedsSetup
+    fun open(activity: Activity) {
+        context.packageManager.getLaunchIntentForPackage(PACKAGE)?.let { start(activity, it) }
+    }
 
     private fun start(activity: Activity, intent: Intent): PlayResult = try {
         activity.startActivity(intent)

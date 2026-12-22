@@ -91,7 +91,8 @@ internal class PlayViewModel @Inject constructor(
             store.update(gameId) {
                 if (it?.folder == folder.path && it.exe == program.path) it else PlaySetup(folder.path, program.path, it?.player ?: fallback)
             }
-            choosePlayer(gameId, store.setups.value.getValue(gameId).player)
+            val setup = store.setups.value.getValue(gameId)
+            if (setup.player == GamePlayer.GameNative) identify(gameId, setup)
         }
     }
 
