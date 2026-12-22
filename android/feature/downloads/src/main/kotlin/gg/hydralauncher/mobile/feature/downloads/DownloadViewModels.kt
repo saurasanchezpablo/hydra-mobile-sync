@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -142,20 +143,33 @@ class DownloadOptionsViewModel @Inject constructor(
     private val startedChannel = Channel<StartDownloadResult>(Channel.BUFFERED)
     val started: Flow<StartDownloadResult> = startedChannel.receiveAsFlow()
 
+    /** How often the sources have been brought up to date. */
+    private val refreshes = MutableStateFlow(0)
+
     init {
+        refresh()
         viewModelScope.launch {
-            // a source added or removed on another device counts here too
-            sources.refresh()
-            sources.sources.map { list -> list.map { it.url } }.distinctUntilChanged().collectLatest { load() }
+            // what's known already comes first: with the server down, a refresh takes a while
+            combine(sources.sources.map { list -> list.map { it.url } }, refreshes, ::Pair).distinctUntilChanged()
+                .collectLatest { (urls, refreshes) -> if (urls.isNotEmpty() || refreshes > 0) load() }
         }
     }
 
     fun retry() {
         viewModelScope.launch { load() }
+        refresh()
+    }
+
+    /** A source added or removed on another device counts here too. */
+    private fun refresh() {
+        viewModelScope.launch {
+            sources.refresh()
+            refreshes.value++
+        }
     }
 
     private suspend fun load() {
-        state.value = DownloadOptionsUiState.Loading
+        if (state.value !is DownloadOptionsUiState.Ready) state.value = DownloadOptionsUiState.Loading
         state.value = if (sources.sources.value.isEmpty()) {
             DownloadOptionsUiState.NoSources
         } else {
@@ -164,7 +178,12 @@ class DownloadOptionsViewModel @Inject constructor(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                DownloadOptionsUiState.Failed
+                when {
+                    state.value is DownloadOptionsUiState.Ready -> state.value
+                    // the refresh still going may put it right
+                    refreshes.value == 0 -> DownloadOptionsUiState.Loading
+                    else -> DownloadOptionsUiState.Failed
+                }
             }
         }
     }
