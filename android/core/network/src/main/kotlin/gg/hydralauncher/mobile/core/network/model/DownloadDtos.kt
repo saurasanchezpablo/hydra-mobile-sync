@@ -34,7 +34,16 @@ data class DownloadOptionDto(
     val id: String = "",
     val title: String = "",
     val uris: List<String> = emptyList(),
+    /** Links that belong together, each to one part of the download. */
+    val uriGroups: List<List<String>> = emptyList(),
     val fileSize: String? = null,
     val uploadDate: String? = null,
     val downloadSourceName: String? = null,
 )
+
+/** A hoster's link for Hydra to unlock. */
+@Serializable
+data class LockedLinkDto(val url: String)
+
+@Serializable
+data class UnlockedLinkDto(val link: String? = null)

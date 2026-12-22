@@ -50,6 +50,7 @@ import gg.hydralauncher.mobile.core.network.model.LeaderboardMyGamesDto
 import gg.hydralauncher.mobile.core.network.model.LeaderboardReportRequestDto
 import gg.hydralauncher.mobile.core.network.model.LibraryGameDto
 import gg.hydralauncher.mobile.core.network.model.LibrarySnapshotDto
+import gg.hydralauncher.mobile.core.network.model.LockedLinkDto
 import gg.hydralauncher.mobile.core.network.model.MarkChatReadRequestDto
 import gg.hydralauncher.mobile.core.network.model.MarkNotificationReadDto
 import gg.hydralauncher.mobile.core.network.model.MeDto
@@ -95,6 +96,7 @@ import gg.hydralauncher.mobile.core.network.model.SnapshotManifestDto
 import gg.hydralauncher.mobile.core.network.model.SouvenirVisibilityRequestDto
 import gg.hydralauncher.mobile.core.network.model.SubscriptionUsageDto
 import gg.hydralauncher.mobile.core.network.model.UnlockedAchievementDto
+import gg.hydralauncher.mobile.core.network.model.UnlockedLinkDto
 import gg.hydralauncher.mobile.core.network.model.UpdatePlaytimeRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdateProfileRequestDto
 import gg.hydralauncher.mobile.core.network.model.UpdateScreenshotRequestDto
@@ -641,6 +643,13 @@ interface HydraApi {
         @Query("take") take: Int,
         @Query("skip") skip: Int = 0,
     ): List<DownloadOptionDto>
+
+    @POST("hosters/datanodes/unlock")
+    suspend fun unlockDatanodes(@Body request: LockedLinkDto): UnlockedLinkDto
+
+    /** Only with a Hydra Cloud subscription. */
+    @POST("hosters/vikingfile/unlock")
+    suspend fun unlockVikingFile(@Body request: LockedLinkDto): UnlockedLinkDto
 
     @GET("cloud-gifts/{id}")
     suspend fun cloudGift(@Path("id") id: String): CloudGiftDto

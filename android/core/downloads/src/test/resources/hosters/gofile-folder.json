@@ -1,0 +1,6 @@
+{"status":"ok","data":{"canAccess":true,"id":"00000000-0000-0000-0000-000000000001","type":"folder","name":"Game","code":"aaaaaa","public":true,"totalSize":900,"childrenCount":3,
+"children":{
+"00000000-0000-0000-0000-000000000002":{"canAccess":true,"id":"00000000-0000-0000-0000-000000000002","type":"file","name":"game.part1.rar","size":500,"mimetype":"application/x-rar","md5":"00000000000000000000000000000000","servers":["store1"],"link":"https://store1.gofile.io/download/web/00000000-0000-0000-0000-000000000002/game.part1.rar"},
+"00000000-0000-0000-0000-000000000003":{"canAccess":true,"id":"00000000-0000-0000-0000-000000000003","type":"file","name":"game.part2.rar","size":300,"link":"https://store1.gofile.io/download/web/00000000-0000-0000-0000-000000000003/game.part2.rar"},
+"00000000-0000-0000-0000-000000000004":{"canAccess":true,"id":"00000000-0000-0000-0000-000000000004","type":"folder","name":"extras"}}},
+"metadata":{"totalCount":3,"totalPages":1,"page":1,"pageSize":1000,"hasNextPage":false}}
