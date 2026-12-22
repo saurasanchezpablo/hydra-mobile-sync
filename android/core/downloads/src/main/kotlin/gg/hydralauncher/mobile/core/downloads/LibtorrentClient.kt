@@ -61,7 +61,8 @@ internal class LibtorrentClient(private val httpsTrackers: HttpsTrackers, privat
         params.flags = TorrentFlags.UPLOAD_MODE.or_(TorrentFlags.DEFAULT_DONT_DOWNLOAD)
         withTorrent(params) { handle ->
             withTimeoutOrNull(DETAILS_TIMEOUT_MS) {
-                while (!handle.status().hasMetadata()) delay(POLL_MS)
+                // without true it can be null while another thread is asking
+                while (!handle.status(true).hasMetadata()) delay(POLL_MS)
             } != null && save(handle, state)
         }
     }

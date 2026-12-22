@@ -4,12 +4,18 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -23,17 +29,23 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import org.libtorrent4j.AddTorrentParams
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.SessionParams
 import org.libtorrent4j.SettingsPack
 import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
+import org.libtorrent4j.swig.error_code
 import org.libtorrent4j.swig.settings_pack
+import org.libtorrent4j.swig.status_flags_t
+import org.libtorrent4j.swig.torrent_handle
+import org.libtorrent4j.swig.torrent_status
 
 /** The real engine, downloading from another copy of itself on this machine. */
 class LibtorrentClientTest {
@@ -80,6 +92,17 @@ class LibtorrentClientTest {
     }
 
     private fun newClient(http: OkHttpClient = OkHttpClient()) = LibtorrentClient(HttpsTrackers(http)) { local() }
+
+    /** Moves the tracker to https, with a certificate that only the app trusts; the engine doesn't. */
+    private fun useHttps(): OkHttpClient {
+        val certificate = HeldCertificate.Builder().addSubjectAlternativeName(tracker.hostName).build()
+        val server = HandshakeCertificates.Builder().heldCertificate(certificate).build()
+        val phone = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+        tracker.useHttps(server.sslSocketFactory())
+        val http = OkHttpClient.Builder().sslSocketFactory(phone.sslSocketFactory(), phone.trustManager).build()
+        client = newClient(http)
+        return http
+    }
 
     private fun SettingsPack.local() {
         listenInterfaces("127.0.0.1:0")
@@ -142,12 +165,7 @@ class LibtorrentClientTest {
 
     @Test
     fun asksHttpsTrackers() = test {
-        val certificate = HeldCertificate.Builder().addSubjectAlternativeName(tracker.hostName).build()
-        val server = HandshakeCertificates.Builder().heldCertificate(certificate).build()
-        val phone = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
-        tracker.useHttps(server.sslSocketFactory())
-        // only the app trusts this certificate; the engine doesn't
-        client = newClient(OkHttpClient.Builder().sslSocketFactory(phone.sslSocketFactory(), phone.trustManager).build())
+        useHttps()
         val disc = Random(3).nextBytes(PIECE + 1)
         val magnet = share(mapOf("disc.bin" to disc))
         assertTrue(client.fetchDetails("$magnet?key=a%2Fb", state))
@@ -157,6 +175,32 @@ class LibtorrentClientTest {
         assertEquals("a/b", asked.queryParameter("key"))
         assertTrue(asked.encodedQuery!!, "info_hash=%" in asked.encodedQuery!!)
         assertEquals(20, asked.queryParameter("peer_id")!!.length)
+    }
+
+    /** Like the engine when it's busy: another thread gets to ask before it has answered the first one. */
+    private class SlowTorrent(private val torrent: torrent_handle) : torrent_handle(getCPtr(torrent), false) {
+        val asked = CountDownLatch(1)
+
+        override fun status(flags: status_flags_t): torrent_status {
+            asked.countDown()
+            Thread.sleep(300)
+            return torrent.status(flags)
+        }
+    }
+
+    @Test
+    fun asksATrackerWhileTheEngineIsBusy() = test {
+        val http = useHttps()
+        val params = AddTorrentParams.parseMagnetUri("magnet:?xt=urn:btih:${"1".repeat(40)}").apply { savePath = base.path }
+        val slow = SlowTorrent(seeder.swig().add_torrent(params.swig(), error_code()))
+        val handle = TorrentHandle(slow)
+        withContext(Dispatchers.IO) {
+            launch { handle.status(true) }
+            slow.asked.await()
+            val asking = launch { HttpsTrackers(http).follow(listOf(tracker.url("/announce").toString()), seeder, handle) }
+            assertNotNull(tracker.takeRequest(5, TimeUnit.SECONDS))
+            asking.cancelAndJoin()
+        }
     }
 
     @Test

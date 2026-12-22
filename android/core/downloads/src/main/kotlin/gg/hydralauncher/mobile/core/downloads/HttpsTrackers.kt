@@ -56,7 +56,8 @@ internal class HttpsTrackers(client: OkHttpClient) {
 
     /** Returns when to ask again. */
     private suspend fun ask(tracker: HttpUrl, session: SessionManager, torrent: TorrentHandle, peerId: String, isFirst: Boolean): Duration {
-        val status = torrent.status()
+        // without true it can be null while another thread is asking
+        val status = torrent.status(true)
         // nobody knows how much is left before the details are there, but 0 would mean it has everything
         val left = if (status.hasMetadata()) status.totalWanted() - status.totalWantedDone() else 1
         val hashes = torrent.swig().info_hashes()
