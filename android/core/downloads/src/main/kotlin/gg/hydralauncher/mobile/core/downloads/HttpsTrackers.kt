@@ -131,6 +131,8 @@ internal fun Buffer.trackerAnswer(): TrackerAnswer {
     } catch (error: RuntimeException) {
         throw IOException("Not a tracker's answer", error)
     } ?: throw IOException("Not a tracker's answer")
+    // not its reason, which ends up in the log: it can repeat the user's key
+    if ("failure reason" in answer) throw IOException("The tracker refused")
     val peers = (answer["peers"] as? ByteString).peers(addressBytes = 4) + (answer["peers6"] as? ByteString).peers(addressBytes = 16)
     val seconds = answer["interval"] as? Long ?: 1800
     return TrackerAnswer(peers.take(MAX_PEERS), seconds.coerceIn(60, 7200).seconds)

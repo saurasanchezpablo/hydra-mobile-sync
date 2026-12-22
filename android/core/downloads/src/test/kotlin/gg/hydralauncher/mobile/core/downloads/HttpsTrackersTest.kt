@@ -5,7 +5,6 @@ import kotlin.time.Duration.Companion.seconds
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HttpsTrackersTest {
@@ -26,12 +25,11 @@ class HttpsTrackersTest {
     fun asksAgainAtASensiblePace() {
         assertEquals(60.seconds, answer("d8:intervali-5ee").interval)
         assertEquals(7200.seconds, answer("d8:intervali${Long.MAX_VALUE}ee").interval)
-        assertTrue(answer("d14:failure reason4:nopee").peers.isEmpty())
     }
 
     @Test
     fun anythingElseIsAnError() {
-        for (text in listOf("", "<html>", "i5e", "d", "d5:peers", "d5:peers99999999999:x", "d-1:ae", "di1ei2ee", "i", "4:spam", "l".repeat(100_000), "d1:a".repeat(50_000))) {
+        for (text in listOf("", "<html>", "i5e", "d", "d5:peers", "d5:peers99999999999:x", "d-1:ae", "di1ei2ee", "i", "4:spam", "l".repeat(100_000), "d1:a".repeat(50_000), "d14:failure reason4:nope8:intervali1800ee")) {
             assertThrows(text.take(20), IOException::class.java) { answer(text) }
         }
     }
