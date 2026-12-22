@@ -8,6 +8,7 @@ import gg.hydralauncher.mobile.core.model.SetTokenResult
 import gg.hydralauncher.mobile.core.network.debrid.createDebridApis
 import java.io.IOException
 import java.security.ProviderException
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,9 +70,16 @@ class NetworkDebridRepositoryTest {
         server.close()
     }
 
+    /** Stands in for the app's, one of which logs whole addresses in a debug build. */
+    private val intercepted: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
     private fun repository(): NetworkDebridRepository {
         val url = server.url("/")
-        return NetworkDebridRepository(createDebridApis(OkHttpClient(), "${url}rd/", "${url}ad/", "${url}pm/", "${url}tb/"), tokens, scope)
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            intercepted += chain.request().url.toString()
+            chain.proceed(chain.request())
+        }.build()
+        return NetworkDebridRepository(createDebridApis(client, "${url}rd/", "${url}ad/", "${url}pm/", "${url}tb/"), tokens, scope)
     }
 
     private fun NetworkDebridRepository.account(service: DebridService) = accounts.value.first { it.service == service }
@@ -90,6 +98,7 @@ class NetworkDebridRepositoryTest {
             assertEquals(DebridAccount(service, State.Works, 4_070_908_800_000), repository.account(service))
             assertEquals(GOOD, repository.token(service))
         }
+        assertEquals(emptyList<String>(), intercepted)
         repository.removeToken(DebridService.TorBox)
         assertNull(repository.token(DebridService.TorBox))
         assertEquals(State.NotSet, repository.account(DebridService.TorBox).state)
