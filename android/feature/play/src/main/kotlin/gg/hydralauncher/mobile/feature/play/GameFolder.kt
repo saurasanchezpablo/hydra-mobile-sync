@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.feature.play
 
+import gg.hydralauncher.mobile.core.model.GameDownload
 import java.io.File
 import java.io.IOException
 import kotlin.math.abs
@@ -34,6 +35,14 @@ internal fun pickedFolder(authority: String?, documentId: String, primaryStorage
         else -> File("/storage/$volume", path)
     }
 }
+
+/** Where the game's newest finished download is, under the phone's storage. [downloads] come oldest first. */
+internal fun finishedFolder(downloads: List<GameDownload>, gameId: String): String? =
+    downloads.lastOrNull { it.gameId == gameId && it.status == GameDownload.Status.Completed }?.folder
+
+/** Whether a finished download in [folder] sets the game up: nothing did yet, or another download did and was deleted. */
+internal fun needsFiles(setup: PlaySetup?, folder: File): Boolean =
+    setup == null || (File(setup.folder).parentFile == folder.parentFile && !File(setup.exe).isFile)
 
 /** The programs in [folder] that may start the game, best guess first and installers last. */
 internal fun findPrograms(folder: File): List<File> = folder.walkTopDown()

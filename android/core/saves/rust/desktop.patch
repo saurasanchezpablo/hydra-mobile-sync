@@ -1,0 +1,48 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index d01837a..c9cd841 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -13,7 +13,7 @@ publish = false
+ gpui = { package = "gpui-ce", version = "0.3.0" }
+ gpui_platform = { package = "gpui_ce_platform", version = "0.3.0" }
+ gpui_elements = { package = "gpui_ce_elements", version = "0.3.0" }
+-image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "avif-native", "ico", "bmp"] }
++image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "ico", "bmp"] }
+ # avif-native: Steam serves description images as AVIF; decoded with system dav1d (an FFmpeg dependency already).
+ reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "http2", "charset", "system-proxy", "rustls-no-provider", "stream"] }
+ rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+diff --git a/crates/hydra-cloud-save/src/custom_path.rs b/crates/hydra-cloud-save/src/custom_path.rs
+index ecba006..b2b17e3 100644
+--- a/crates/hydra-cloud-save/src/custom_path.rs
++++ b/crates/hydra-cloud-save/src/custom_path.rs
+@@ -117,7 +117,10 @@ pub fn wine_user_profile_path(prefix: &str) -> Option<String> {
+             }
+         }
+     }
+-    let windows = raw?.replace('\\', "/");
++    // Wine only keeps that key in memory; the phone's player always calls its user this.
++    let windows = raw
++        .unwrap_or_else(|| "C:\\users\\steamuser".into())
++        .replace('\\', "/");
+     let windows = trim_trailing_forward(&windows).to_string();
+     let lower = windows.to_lowercase();
+     let name = lower.strip_prefix("c:/users/").map(|_| &windows[9..])?;
+diff --git a/crates/hydra-db/src/lib.rs b/crates/hydra-db/src/lib.rs
+index 7a56c0c..d49f0f6 100644
+--- a/crates/hydra-db/src/lib.rs
++++ b/crates/hydra-db/src/lib.rs
+@@ -204,6 +204,14 @@ impl Db {
+         })
+     }
+ 
++    /// Never reaches the disk.
++    pub fn in_memory() -> Result<Self> {
++        Ok(Db {
++            inner: Mutex::new(DB::open("memory", rusty_leveldb::in_memory())?),
++            path: PathBuf::new(),
++        })
++    }
++
+     pub fn path(&self) -> &Path {
+         &self.path
+     }

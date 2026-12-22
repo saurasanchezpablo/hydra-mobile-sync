@@ -1,0 +1,27 @@
+name: Save engine
+
+# The app's build only compiles android/core/saves/rust. This tests it, against a real hydra-server.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "android/core/saves/rust/**"
+      - .github/workflows/save-engine.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: save-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test
+        run: android/core/saves/rust/test.sh

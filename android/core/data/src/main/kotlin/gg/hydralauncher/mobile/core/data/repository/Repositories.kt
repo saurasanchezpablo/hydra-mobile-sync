@@ -75,6 +75,9 @@ import gg.hydralauncher.mobile.core.model.ReviewReply
 import gg.hydralauncher.mobile.core.model.ReviewReportReason
 import gg.hydralauncher.mobile.core.model.ReviewReportResult
 import gg.hydralauncher.mobile.core.model.ReviewSort
+import gg.hydralauncher.mobile.core.model.SaveSyncGame
+import gg.hydralauncher.mobile.core.model.SaveSyncResult
+import gg.hydralauncher.mobile.core.model.SaveSyncStep
 import gg.hydralauncher.mobile.core.model.Screenshot
 import gg.hydralauncher.mobile.core.model.ScreenshotBulkDeleteResult
 import gg.hydralauncher.mobile.core.model.ScreenshotChange
@@ -445,6 +448,15 @@ interface SelfHostedRepository {
 
     /** Asks the server again what it offers. */
     suspend fun check()
+}
+
+/** Keeps the saves of games played in the built-in player in step with the PC, through the self-hosted server. */
+interface SaveSyncRepository {
+    /** False on phones the save engine can't run on. */
+    val supported: Boolean
+
+    /** Only while the game isn't running: it would write to the same files. */
+    suspend fun sync(game: SaveSyncGame, step: SaveSyncStep): SaveSyncResult
 }
 
 interface CloudRepository {

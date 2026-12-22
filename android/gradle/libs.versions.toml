@@ -25,6 +25,8 @@ posthog = "4.3.5"
 tukaaniXz = "1.9"
 libtorrent4j = "2.1.0-39"
 libarchive = "1.1.7"
+# must be the rustls-platform-verifier-android of core/saves/rust/Cargo.lock
+rustlsPlatformVerifier = "0.2.0"
 junit = "4.13.2"
 
 compileSdk = "37"
@@ -89,6 +91,7 @@ tukaani-xz = { module = "org.tukaani:xz", version.ref = "tukaaniXz" }
 libtorrent4j = { module = "org.libtorrent4j:libtorrent4j", version.ref = "libtorrent4j" }
 libtorrent4j-android-arm64 = { module = "org.libtorrent4j:libtorrent4j-android-arm64", version.ref = "libtorrent4j" }
 libtorrent4j-linux = { module = "org.libtorrent4j:libtorrent4j-linux", version.ref = "libtorrent4j" }
+rustls-platform-verifier = { module = "org.rustls:rustls-platform-verifier", version.ref = "rustlsPlatformVerifier" }
 libarchive-android = { module = "me.zhanghai.android.libarchive:library", version.ref = "libarchive" }
 
 junit = { module = "junit:junit", version.ref = "junit" }

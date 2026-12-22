@@ -9,4 +9,5 @@
     <exclude domain="sharedpref" path="hydra_play.xml" />
     <exclude domain="file" path="downloads/" />
     <exclude domain="file" path="download-sources.json" />
+    <exclude domain="file" path="saves/" />
 </full-backup-content>

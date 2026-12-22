@@ -105,6 +105,7 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
     implementation(projects.core.downloads)
+    implementation(projects.core.saves)
     implementation(projects.core.ui)
     implementation(projects.feature.onboarding)
     implementation(projects.feature.home)

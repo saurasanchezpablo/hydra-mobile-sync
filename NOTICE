@@ -23,7 +23,19 @@ own.
 - The Gradle wrapper (android/gradlew, android/gradlew.bat and
   android/gradle/wrapper/): Apache License 2.0.
 
-The Android app also carries two native libraries, built by their authors:
+The Android app also carries a native library built from android/core/saves/rust.
+It contains the save code of the Hydra desktop launcher
+(https://github.com/GameOneDev/hydra), under the same license as this
+repository, and those Rust libraries in android/core/saves/rust/Cargo.lock
+that Android needs. They are under the MIT, Apache 2.0, BSD, ISC, Zlib and
+Unicode 3.0 licenses, except cssparser, cssparser-macros, dtoa-short,
+option-ext and selectors, which are unchanged and under the Mozilla Public
+License 2.0. The source of each is on https://crates.io. Of
+rustls-platform-verifier
+(https://github.com/rustls/rustls-platform-verifier), MIT or Apache License
+2.0, the app also carries the Android part.
+
+Two more native libraries are built by their authors:
 
 - libtorrent4j (https://github.com/aldenml/libtorrent4j), Copyright (c)
   2018-2025 Alden Torres: MIT License. It contains libtorrent
