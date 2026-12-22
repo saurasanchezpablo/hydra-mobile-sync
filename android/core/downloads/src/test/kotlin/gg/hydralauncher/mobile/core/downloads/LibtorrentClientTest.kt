@@ -15,6 +15,9 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -56,7 +59,7 @@ class LibtorrentClientTest {
         }
         // not its memory-mapped files: those take over the crash signals Java needs for itself
         seeder = SessionManager().apply { start(SessionParams(SettingsPack().apply { local() }).apply { setPosixDiskIO() }) }
-        client = LibtorrentClient { local() }
+        client = newClient()
         tracker.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val port = seeder.swig().listen_port()
@@ -75,6 +78,8 @@ class LibtorrentClientTest {
         tracker.close()
         base.deleteRecursively()
     }
+
+    private fun newClient(http: OkHttpClient = OkHttpClient()) = LibtorrentClient(HttpsTrackers(http)) { local() }
 
     private fun SettingsPack.local() {
         listenInterfaces("127.0.0.1:0")
@@ -136,6 +141,25 @@ class LibtorrentClientTest {
     }
 
     @Test
+    fun asksHttpsTrackers() = test {
+        val certificate = HeldCertificate.Builder().addSubjectAlternativeName(tracker.hostName).build()
+        val server = HandshakeCertificates.Builder().heldCertificate(certificate).build()
+        val phone = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+        tracker.useHttps(server.sslSocketFactory())
+        // only the app trusts this certificate; the engine doesn't
+        client = newClient(OkHttpClient.Builder().sslSocketFactory(phone.sslSocketFactory(), phone.trustManager).build())
+        val disc = Random(3).nextBytes(PIECE + 1)
+        val magnet = share(mapOf("disc.bin" to disc))
+        assertTrue(client.fetchDetails("$magnet?key=a%2Fb", state))
+        client.download(state, folder, placeFiles(client.files(state))).toList()
+        assertArrayEquals(disc, File(folder, "disc.bin").readBytes())
+        val asked = tracker.takeRequest().url
+        assertEquals("a/b", asked.queryParameter("key"))
+        assertTrue(asked.encodedQuery!!, "info_hash=%" in asked.encodedQuery!!)
+        assertEquals(20, asked.queryParameter("peer_id")!!.length)
+    }
+
+    @Test
     fun aHostileTorrentStaysInTheFolder() = test {
         val magnet = share(
             files = mapOf("../../evil1" to "1".toByteArray(), "ok/evil2" to "2".toByteArray()),
@@ -160,7 +184,7 @@ class LibtorrentClientTest {
         client.close()
 
         shared(magnet).uploadLimit = 0
-        client = LibtorrentClient { local() }
+        client = newClient()
         val downloading = client.download(state, folder, paths).onEach { delay(1) }.toList().filter { !it.checking }
         assertTrue("${downloading.first().doneBytes} < $before", downloading.first().doneBytes >= before)
         assertArrayEquals(disc, File(folder, "disc.bin").readBytes())
