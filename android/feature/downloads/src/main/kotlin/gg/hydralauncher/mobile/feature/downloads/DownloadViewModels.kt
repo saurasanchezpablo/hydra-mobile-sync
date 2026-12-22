@@ -143,7 +143,7 @@ class DownloadOptionsViewModel @Inject constructor(
     private val startedChannel = Channel<StartDownloadResult>(Channel.BUFFERED)
     val started: Flow<StartDownloadResult> = startedChannel.receiveAsFlow()
 
-    /** How often the sources have been brought up to date. */
+    /** How many refreshes have ended, failed ones too. */
     private val refreshes = MutableStateFlow(0)
 
     init {

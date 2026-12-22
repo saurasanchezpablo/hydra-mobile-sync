@@ -291,8 +291,8 @@ internal class DownloadQueue(
                 ?: findArchives(folder, unpackedBefore = round > 0)
                     .also { change(record.id) { saved -> saved.copy(archives = saved.archives + listOf(it)) } }
             val archives = archiveSets(names.filter { File(folder, it).isFile })
-            archives.forEachIndexed { index, names ->
-                val volumes = names.map { File(folder, it) }
+            archives.forEachIndexed { index, volumeNames ->
+                val volumes = volumeNames.map { File(folder, it) }
                 val size = volumes.sumOf { it.length() }.coerceAtLeast(1)
                 deleteTree(unfinished)
                 if (!unfinished.mkdirs()) throw DownloadProblem(DownloadFailure.Storage)
