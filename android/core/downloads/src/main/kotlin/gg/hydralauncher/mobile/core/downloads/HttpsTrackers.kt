@@ -1,7 +1,9 @@
 package gg.hydralauncher.mobile.core.downloads
 
+import android.util.Log
 import java.io.IOException
 import java.net.InetAddress
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resumeWithException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -45,7 +47,11 @@ internal class HttpsTrackers(client: OkHttpClient) {
                 while (true) {
                     val wait = try {
                         ask(tracker, session, torrent, peerId, isFirst).also { isFirst = false }
-                    } catch (_: IOException) {
+                    } catch (cancellation: CancellationException) {
+                        throw cancellation
+                    } catch (error: Exception) {
+                        // only the host: a private tracker's address has the user's key in it
+                        Log.w(TAG, "Tracker ${tracker.host} failed: $error")
                         RETRY
                     }
                     delay(wait)
@@ -75,6 +81,7 @@ internal class HttpsTrackers(client: OkHttpClient) {
             .build()
         val request = Request.Builder().url(url).header("User-Agent", session.setting(settings_pack.string_types.user_agent)).build()
         val answer = client.newCall(request).body().trackerAnswer()
+        Log.i(TAG, "Tracker ${tracker.host} gave ${answer.peers.size} addresses")
         answer.peers.forEach { (address, port) -> torrent.swig().connect_peer(TcpEndpoint(address, port).swig()) }
         return answer.interval
     }
@@ -99,6 +106,7 @@ internal class HttpsTrackers(client: OkHttpClient) {
     }
 
     private companion object {
+        const val TAG = "Downloads"
         const val PEER_ID_LENGTH = 20
         const val MAX_TRACKERS = 20
         const val MAX_ANSWER_BYTES = 256L * 1024

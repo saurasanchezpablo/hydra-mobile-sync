@@ -21,6 +21,7 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
@@ -94,12 +95,12 @@ class LibtorrentClientTest {
     private fun newClient(http: OkHttpClient = OkHttpClient()) = LibtorrentClient(HttpsTrackers(http)) { local() }
 
     /** Moves the tracker to https, with a certificate that only the app trusts; the engine doesn't. */
-    private fun useHttps(): OkHttpClient {
+    private fun useHttps(settings: OkHttpClient.Builder.() -> Unit = {}): OkHttpClient {
         val certificate = HeldCertificate.Builder().addSubjectAlternativeName(tracker.hostName).build()
         val server = HandshakeCertificates.Builder().heldCertificate(certificate).build()
         val phone = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
         tracker.useHttps(server.sslSocketFactory())
-        val http = OkHttpClient.Builder().sslSocketFactory(phone.sslSocketFactory(), phone.trustManager).build()
+        val http = OkHttpClient.Builder().sslSocketFactory(phone.sslSocketFactory(), phone.trustManager).apply(settings).build()
         client = newClient(http)
         return http
     }
@@ -201,6 +202,21 @@ class LibtorrentClientTest {
             assertNotNull(tracker.takeRequest(5, TimeUnit.SECONDS))
             asking.cancelAndJoin()
         }
+    }
+
+    @Test
+    fun aTrackersErrorDoesntStopTheDownload() = test {
+        useHttps {
+            eventListenerFactory { call ->
+                check(call.request().url.encodedPath != "/broken")
+                EventListener.NONE
+            }
+        }
+        val disc = Random(4).nextBytes(PIECE + 1)
+        val magnet = share(mapOf("disc.bin" to disc))
+        assertTrue(client.fetchDetails("$magnet&tr=${tracker.url("/broken")}", state))
+        client.download(state, folder, placeFiles(client.files(state))).toList()
+        assertArrayEquals(disc, File(folder, "disc.bin").readBytes())
     }
 
     @Test
