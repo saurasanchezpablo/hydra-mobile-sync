@@ -22,6 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -157,7 +158,8 @@ internal class NetworkDownloadSourcesRepository(
     private suspend fun save(list: List<SavedSource>) {
         if (list == saved.value) return
         saved.value = list
-        withContext(Dispatchers.IO) { attempt { file.write(list) } }
+        // leaving the screen halfway mustn't leave the file behind: the same list isn't written twice
+        withContext(NonCancellable + Dispatchers.IO) { attempt { file.write(list) } }
     }
 
     /** Where the account's list is kept, or null when there's only this device. */
