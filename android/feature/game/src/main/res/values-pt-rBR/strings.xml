@@ -2,6 +2,7 @@
 <resources>
     <string name="game_back">Voltar</string>
     <string name="game_add_to_library">Adicionar à biblioteca</string>
+    <string name="game_download_options">Opções de download</string>
     <string name="game_options">Opções do jogo</string>
     <string name="game_added_snackbar">Adicionado à sua biblioteca</string>
     <string name="game_add_failed">Não foi possível adicionar este jogo à sua biblioteca. Tente de novo.</string>

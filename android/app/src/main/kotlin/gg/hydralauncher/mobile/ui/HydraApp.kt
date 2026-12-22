@@ -67,6 +67,10 @@ import gg.hydralauncher.mobile.feature.cloud.CloudGiftPrompt
 import gg.hydralauncher.mobile.feature.cloud.navigation.cloudScreens
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudGift
 import gg.hydralauncher.mobile.feature.cloud.navigation.navigateToCloudSaves
+import gg.hydralauncher.mobile.feature.downloads.navigation.downloadScreens
+import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDownloadOptions
+import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDownloadSources
+import gg.hydralauncher.mobile.feature.downloads.navigation.navigateToDownloads
 import gg.hydralauncher.mobile.feature.friends.navigation.ConversationRoute
 import gg.hydralauncher.mobile.feature.friends.navigation.FriendsTab
 import gg.hydralauncher.mobile.feature.friends.navigation.OfficialChatRoute
@@ -310,6 +314,8 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                                             onMyProfileClick = navController::navigateToProfile,
                                             onSectionClick = navController::navigateToSettingsSection,
                                             onCloudSavesClick = navController::navigateToCloudSaves,
+                                            onDownloadsClick = navController::navigateToDownloads,
+                                            onDownloadSourcesClick = navController::navigateToDownloadSources,
                                         )
                                     }
                                 }
@@ -323,6 +329,12 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                         cloudScreens(
                             onBack = navController::popOnce,
                             onProfileClick = navController::navigateToProfile,
+                        )
+                        downloadScreens(
+                            onBack = navController::popOnce,
+                            onGameClick = navController::navigateToGame,
+                            onDownloadsClick = navController::navigateToDownloads,
+                            onSourcesClick = navController::navigateToDownloadSources,
                         )
                         leaderboardScreens(
                             onBack = navController::popOnce,
@@ -354,6 +366,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onScreenshotsClick = navController::navigateToGameScreenshots,
                             onRankingClick = navController::navigateToGameLeaderboard,
                             onRecompilationClick = navController::navigateToRecompilation,
+                            onDownloadOptionsClick = { game -> navController.navigateToDownloadOptions(game.id, game.title, game.coverUrl) },
                             gameMenu = { gameId, open, onOpened -> LibraryGameMenu(gameId, open, onOpened) },
                             onNextSuggestion = navController::replaceWithSurpriseGame,
                         )

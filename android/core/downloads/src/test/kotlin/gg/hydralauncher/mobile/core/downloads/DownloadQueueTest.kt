@@ -1,0 +1,310 @@
+package gg.hydralauncher.mobile.core.downloads
+
+import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
+import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.model.GameDownload
+import gg.hydralauncher.mobile.core.model.GameDownload.Status
+import gg.hydralauncher.mobile.core.model.StartDownloadResult
+import java.io.File
+import java.nio.file.Files
+import java.util.Collections
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DownloadQueueTest {
+
+    private class Network : NetworkMonitor {
+        override val isOnline = MutableStateFlow(true)
+        override val unmetered = MutableStateFlow(true)
+        override fun isUnmetered() = unmetered.value
+    }
+
+    /** Each torrent holds [contents]; a download ends when [finish] has its magnet. */
+    private class Torrents : TorrentClient {
+        val events: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val finish = MutableStateFlow(emptySet<String>())
+        var contents = mapOf("Game/data.bin" to "data")
+        var answers = true
+        var reportedSize = 0L
+
+        override suspend fun fetchDetails(magnet: String, state: File): Boolean {
+            events += "details $magnet"
+            if (answers) state.apply { parentFile!!.mkdirs() }.writeText(magnet)
+            return answers
+        }
+
+        override fun files(state: File) = contents.map { (path, text) -> TorrentFile(path, maxOf(text.length.toLong(), reportedSize), isData = true) }
+
+        override fun download(state: File, folder: File, paths: List<String?>): Flow<TorrentProgress> = flow {
+            val magnet = state.readText()
+            events += "start $magnet"
+            try {
+                emit(TorrentProgress(checking = false, doneBytes = 1, totalBytes = 4, bytesPerSecond = 10, saved = true))
+                finish.first { magnet in it }
+                contents.values.forEachIndexed { i, text -> File(folder, paths[i]!!).apply { parentFile!!.mkdirs() }.writeText(text) }
+            } finally {
+                events += "stop $magnet"
+            }
+        }
+
+        override suspend fun close() {
+            events += "close"
+        }
+    }
+
+    private class Host : DownloadHost {
+        val finished: MutableList<GameDownload> = Collections.synchronizedList(mutableListOf())
+        var starts = 0
+        override fun start(mobileData: Boolean, networksChanged: Boolean) {
+            starts++
+        }
+
+        override fun finished(download: GameDownload) {
+            finished += download
+        }
+
+        override fun removed(id: String) = Unit
+    }
+
+    private val base = Files.createTempDirectory("queue").toFile()
+    private val root = File(base, "Download/Hydra")
+    private val network = Network()
+    private val torrents = Torrents()
+    private val host = Host()
+    private val scopes = mutableListOf<CoroutineScope>()
+    private var archives: Map<String, List<Pair<ArchiveReader.Entry, String>>> = emptyMap()
+
+    @After
+    fun tearDown() = scopes.forEach { it.cancel() }
+
+    private fun scope() = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }
+
+    private fun queue() = DownloadQueue(
+        root = root,
+        stateFolder = File(base, "state"),
+        supported = true,
+        torrents = torrents,
+        unpacker = Unpacker { volumes -> FakeArchive(archives[volumes.first().name] ?: throw DownloadProblem(DownloadFailure.BadArchive)) },
+        host = host,
+        network = network,
+        scope = scope(),
+    )
+
+    private fun DownloadQueue.launchRun(): Job = scopes.last().launch { run() }
+
+    private fun test(block: suspend () -> Unit) = runBlocking { withTimeout(10_000) { block() } }
+
+    private suspend fun DownloadQueue.add(name: String, size: Long? = null) = start(
+        gameId = "steam:$name",
+        gameTitle = name,
+        coverUrl = null,
+        optionTitle = "$name option",
+        sizeBytes = size,
+        magnet = magnet(name),
+    )
+
+    private fun magnet(name: String) = "magnet:?xt=urn:btih:$name&tr=x"
+
+    private suspend fun DownloadQueue.await(name: String, status: Status) =
+        downloads.first { list -> list.any { it.gameTitle == name && it.status == status } }.first { it.gameTitle == name }
+
+    @Test
+    fun oneAtATimeInOrder() = test {
+        val queue = queue()
+        assertEquals(StartDownloadResult.Started, queue.add("a"))
+        queue.add("b")
+        val run = queue.launchRun()
+        assertEquals("Download/Hydra/a", queue.await("a", Status.Downloading).folder)
+        queue.await("b", Status.Queued)
+        assertFalse("start ${magnet("b")}" in torrents.events)
+        torrents.finish.value = setOf(magnet("a"))
+        queue.await("a", Status.Completed)
+        queue.await("b", Status.Downloading)
+        torrents.finish.value += magnet("b")
+        run.join()
+        assertEquals("data", File(root, "b/data.bin").readText())
+        assertEquals(listOf("a", "b"), host.finished.map { it.gameTitle })
+        assertEquals("close", torrents.events.last())
+        assertFalse(queue.hasWork)
+    }
+
+    @Test
+    fun pausingLetsTheNextOneGoAndResumingWaitsItsTurn() = test {
+        val queue = queue()
+        queue.add("a")
+        queue.add("b")
+        val run = queue.launchRun()
+        val a = queue.await("a", Status.Downloading)
+        queue.pause(a.id)
+        queue.await("b", Status.Downloading)
+        assertTrue("stop ${magnet("a")}" in torrents.events)
+        queue.resume(a.id)
+        queue.await("a", Status.Queued)
+        queue.await("b", Status.Downloading)
+        torrents.finish.value = setOf(magnet("a"), magnet("b"))
+        run.join()
+        assertEquals(listOf("b", "a"), host.finished.map { it.gameTitle })
+    }
+
+    @Test
+    fun mobileDataIsOffUntilAllowed() = test {
+        network.unmetered.value = false
+        val queue = queue()
+        queue.add("a")
+        queue.launchRun()
+        queue.await("a", Status.WaitingForNetwork)
+        assertTrue(torrents.events.isEmpty())
+        queue.setMobileDataAllowed(true)
+        queue.await("a", Status.Downloading)
+        queue.setMobileDataAllowed(false)
+        queue.await("a", Status.WaitingForNetwork)
+        network.unmetered.value = true
+        queue.await("a", Status.Downloading)
+        network.isOnline.value = false
+        queue.await("a", Status.WaitingForNetwork)
+        // nothing stays connected over the network that isn't allowed
+        assertEquals(listOf("stop ${magnet("a")}", "close"), torrents.events.takeLast(2))
+    }
+
+    @Test
+    fun aNewProcessGoesOnWithoutAskingForTheDetailsAgain() = test {
+        val first = queue()
+        first.add("a")
+        first.launchRun()
+        first.await("a", Status.Downloading)
+        // the state on disk is written right after the change shows
+        while (!File(base, "state/queue.json").readText().contains("\"doneBytes\":1")) kotlinx.coroutines.delay(10)
+        scopes.last().coroutineContext[Job]!!.cancelAndJoin()
+
+        val second = queue()
+        second.resumeQueue()
+        assertEquals(1L, second.await("a", Status.Queued).doneBytes)
+        assertEquals(2, host.starts)
+        torrents.finish.value = setOf(magnet("a"))
+        second.launchRun().join()
+        second.await("a", Status.Completed)
+        assertEquals(1, torrents.events.count { it.startsWith("details") })
+    }
+
+    @Test
+    fun deletingTakesTheFilesAlong() = test {
+        val queue = queue()
+        queue.add("a")
+        queue.launchRun()
+        val a = queue.await("a", Status.Downloading)
+        File(root, "a/part").writeText("x")
+        queue.delete(a.id)
+        assertTrue(queue.downloads.first { it.isEmpty() }.isEmpty())
+        assertFalse(File(root, "a").exists())
+        assertTrue(File(base, "state").list()!!.none { it.endsWith(".torrent") })
+        assertTrue(root.exists())
+    }
+
+    @Test
+    fun saysHowMuchSpaceIsMissing() = test {
+        val queue = queue()
+        val tooBig = queue.add("a", size = Long.MAX_VALUE / 2) as StartDownloadResult.NoSpace
+        assertTrue(tooBig.missingBytes > 0)
+        assertTrue(queue.downloads.value.isEmpty())
+
+        // the list didn't say, the torrent does: twice the archive, for unpacking, before anything is written
+        val free = base.usableSpace
+        torrents.contents = mapOf("Game/game.zip" to "zip")
+        torrents.reportedSize = free * 2 / 3
+        queue.add("b")
+        queue.launchRun().join()
+        val failed = queue.await("b", Status.Failed)
+        assertEquals(DownloadFailure.NoSpace, failed.failure)
+        assertEquals((free / 3).toDouble(), (failed.missingBytes - SPARE_BYTES).toDouble(), free / 20.0)
+        assertTrue(torrents.events.none { it.startsWith("start") })
+    }
+
+    @Test
+    fun unpacksAndThenDeletesTheArchives() = test {
+        torrents.contents = mapOf("Game/game.part1.rar" to "1", "Game/game.part2.rar" to "2", "Game/readme.txt" to "hi", "Game/extras/art.zip" to "z")
+        torrents.finish.value = setOf(magnet("a"))
+        archives = mapOf(
+            "game.part1.rar" to listOf(entry("bin/game.exe"), entry("inner.zip"), entry("../../../evil")),
+            "inner.zip" to listOf(entry("inner.txt")),
+        )
+        val queue = queue()
+        queue.add("a")
+        queue.launchRun().join()
+        queue.await("a", Status.Completed)
+        // an archive in a subfolder is the game's own
+        assertEquals(setOf("bin/game.exe", "inner.txt", "evil", "readme.txt", "extras/art.zip"), files("a"))
+        assertEquals(setOf("a"), root.list()!!.toSet())
+    }
+
+    @Test
+    fun aFailedUnpackKeepsTheArchive() = test {
+        torrents.contents = mapOf("Game/good.zip" to "1", "Game/zbad.zip" to "2")
+        torrents.finish.value = setOf(magnet("a"))
+        archives = mapOf("good.zip" to listOf(entry("good.txt")))
+        val queue = queue()
+        queue.add("a")
+        queue.launchRun().join()
+        val failed = queue.await("a", Status.Failed)
+        assertEquals(DownloadFailure.BadArchive, failed.failure)
+        assertEquals(setOf("good.txt", "zbad.zip"), files("a"))
+        // trying again only unpacks
+        archives = mapOf("zbad.zip" to listOf(entry("bad.txt")))
+        queue.resume(failed.id)
+        queue.launchRun().join()
+        assertEquals(setOf("good.txt", "bad.txt"), files("a"))
+        assertEquals(1, torrents.events.count { it.startsWith("start") })
+    }
+
+    @Test
+    fun nobodyAnswering() = test {
+        torrents.answers = false
+        val queue = queue()
+        queue.add("a")
+        queue.launchRun().join()
+        assertEquals(DownloadFailure.NoPeers, queue.await("a", Status.Failed).failure)
+        assertEquals(DownloadFailure.NoPeers, host.finished.single().failure)
+    }
+
+    @Test
+    fun theSameTorrentIsOnlyAddedOnceAndFoldersDontMix() = test {
+        val queue = queue()
+        queue.add("a")
+        assertEquals(StartDownloadResult.AlreadyAdded, queue.add("A"))
+        File(root, "b").mkdirs()
+        queue.start("steam:b", "B", null, "b", null, magnet("b"))
+        queue.start("steam:c", "..", null, "c", null, magnet("c"))
+        val folders = queue.downloads.first { it.size == 3 }.associate { it.gameId to it.folder }
+        assertEquals("Download/Hydra/Game", folders["steam:c"])
+        assertTrue(folders.getValue("steam:b").startsWith("Download/Hydra/B"))
+    }
+
+    @Test
+    fun tappingTwiceAddsItOnce() = test {
+        val queue = queue()
+        val results = coroutineScope { List(20) { async(Dispatchers.IO) { queue.add("a") } }.awaitAll() }
+        assertEquals(1, results.count { it == StartDownloadResult.Started })
+        assertEquals(1, queue.downloads.first { it.isNotEmpty() }.size)
+    }
+
+    private fun files(game: String) = File(root, game).walkTopDown().filter { it.isFile }.map { it.relativeTo(File(root, game)).path }.toSet()
+}

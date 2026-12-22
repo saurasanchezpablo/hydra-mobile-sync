@@ -3,6 +3,7 @@
     <string name="game_back">Back</string>
 
     <string name="game_add_to_library">Add to library</string>
+    <string name="game_download_options">Download options</string>
     <string name="game_options">Game options</string>
     <string name="game_added_snackbar">Added to your library</string>
     <string name="game_add_failed">Couldn\'t add this game to your library. Try again.</string>

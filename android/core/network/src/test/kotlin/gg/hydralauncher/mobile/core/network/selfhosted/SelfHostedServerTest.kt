@@ -14,6 +14,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -82,7 +83,7 @@ class SelfHostedServerTest {
     }
 
     @Test
-    fun onlySaveStorageMoves() {
+    fun onlySavesAndDownloadSourcesMove() {
         fun features(path: String) = SelfHostedServer.featuresFor("https://api.example.com$path".toHttpUrl())
         assertEquals(listOf("cloud-saves-v2"), features("/profile/cloud-saves/snapshots?shop=steam&objectId=1"))
         assertEquals(listOf("cloud-saves-v2"), features("/profile/cloud-saves/all-snapshots"))
@@ -93,7 +94,10 @@ class SelfHostedServerTest {
         )
         assertEquals(listOf("cloud-saves-legacy"), features("/profile/games/artifacts/abc/freeze"))
         assertEquals(listOf("emulation-saves"), features("/profile/emulation-saves/abc"))
-        for (official in listOf("/profile/usage/cloud-saves", "/profile/usage", "/profile/games", "/profile/me", "/cloud-gifts/1", "/profiles/cloud-saves")) {
+        assertEquals(listOf("download-sources"), features("/profile/download-sources"))
+        assertEquals(listOf("download-sources"), features("/profile/download-sources?all=false&url=https%3A%2F%2Fexample.com"))
+        val publicSources = listOf("/download-sources", "/download-sources/sync", "/games/steam/1/download-sources?take=100")
+        for (official in publicSources + listOf("/profile/usage/cloud-saves", "/profile/usage", "/profile/games", "/profile/me", "/cloud-gifts/1", "/profiles/cloud-saves")) {
             assertNull(official, features(official))
         }
     }
@@ -154,6 +158,25 @@ class SelfHostedServerTest {
         } finally {
             assertEquals(0, hydra.requestCount)
         }
+    }
+
+    @Test
+    fun downloadSourcesGoToTheServer() {
+        features = """["download-sources","launcher-5"]"""
+        assertEquals(200, client(server()).get("/profile/download-sources"))
+        assertEquals("/base/profile/download-sources", selfHosted.paths().last())
+        assertEquals(0, hydra.requestCount)
+    }
+
+    @Test
+    fun downloadSourcesNeverFallBackToHydra() {
+        for (offered in listOf("""["cloud-saves-v2","launcher-5"]""", """["download-sources"]""")) {
+            features = offered
+            assertThrows(IOException::class.java) { client(server()).get("/profile/download-sources") }
+        }
+        val unreachable = server("http://127.0.0.1:1/")
+        assertThrows(IOException::class.java) { client(unreachable).get("/profile/download-sources") }
+        assertEquals(0, hydra.requestCount)
     }
 
     @Test

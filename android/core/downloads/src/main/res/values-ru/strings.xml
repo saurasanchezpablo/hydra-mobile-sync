@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_channel">Загрузки</string>
+    <string name="downloads_speed">%1$s/с</string>
+    <string name="downloads_preparing">Подготовка…</string>
+    <string name="downloads_unpacking">Распаковка…</string>
+    <string name="downloads_waiting">Ожидание разрешённой сети</string>
+    <string name="downloads_completed">Загружено и готово</string>
+    <string name="downloads_failed">Не удалось загрузить. Нажмите, чтобы узнать причину.</string>
+    <plurals name="downloads_queued">
+        <item quantity="one">Ещё %1$d в очереди</item>
+        <item quantity="few">Ещё %1$d в очереди</item>
+        <item quantity="many">Ещё %1$d в очереди</item>
+        <item quantity="other">Ещё %1$d в очереди</item>
+    </plurals>
+</resources>

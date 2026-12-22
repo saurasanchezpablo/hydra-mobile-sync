@@ -340,6 +340,7 @@ Classics (shop == classics shop)
 Mature content
 - [x] ⚠︎ `isAdultOnly` && !pref `disableMatureContentAlert` && not yet revealed: content covered (blur/dim .3, radius 20) + `MatureGameDialog(title, Continue, Go back->onBack)`; autoplayTrailers forced Off while blocked; reveal saved per game id — `GameScreen.kt:415`, `GameScreen.kt:445`
 Sections (order, each conditional)
+- [ ] "Download options" row (`game_download_options`, download icon, chevron) under the header, always shown; tap -> the game's download options (not on iOS, see the downloads section) — `GameScreen.kt` (`DownloadOptionsRow`)
 - [x] 1 media carousel if `media` non-empty — `GameScreen.kt:571`
 - [x] ⚠︎ Review prompt balloon if `reviewGate.showPrompt` and no own review: floats over the bottom of the page (12dp sides, 16dp above the navigation bar, max 560dp wide, fades in and out), "Maybe later" borderless and "Yes" (min 72dp) at the end; the list's end scrolls clear of it; "Next suggestion" hides while it shows — `GameReviews.kt` (`ReviewPromptBalloon`), `GameScreen.kt`
   ↳ iOS: a glass balloon in the scroll view's bottom `safeAreaInset`.
@@ -2064,7 +2065,7 @@ Files: `CloudScreens.kt`, `CloudViewModels.kt`, `CloudGiftPrompt.kt`, `navigatio
 - [ ] Accept: single-flight; success -> prompt closes, snackbar "Hydra Cloud is active. Enjoy!"; failure -> prompt stays, snackbar "Couldn't accept the gift. Try again." — `CloudGiftPrompt.kt:57-65,165-178`
   ↳ iOS: a failed accept is said inside the prompt (a red line under the buttons, announced to VoiceOver) rather than in a toast, which the app draws under sheets. Single flight, close on success and the success toast match.
 
-- [ ] ⚠︎ Self-hosted server (not on iOS yet): with a server set in Settings, every `profile/cloud-saves/*`, `profile/games/artifacts*` and `profile/emulation-saves*` request goes to it with the official token, only once its `/capabilities` lists the feature (`cloud-saves-v2` and `emulation-saves` also need `launcher-5`; an Epic game needs `cloud-saves-v2-epic`, a recompilation `cloud-saves-v2-recompilation`); missing or unreachable means the request fails, never Hydra Cloud. The Cloud saves list then comes from `profile/cloud-saves/all-snapshots` (status `current`) and `profile/games/artifacts`, and the screen opens without a subscription — `SelfHostedServer.kt`, `SelfHostedInterceptor.kt`, `NetworkCloudRepository.kt` (`selfHostedCloudGames`, `savesAvailable`)
+- [ ] ⚠︎ Self-hosted server (not on iOS yet): with a server set in Settings, every `profile/cloud-saves/*`, `profile/games/artifacts*`, `profile/emulation-saves*` and `profile/download-sources*` request goes to it with the official token, only once its `/capabilities` lists the feature (`cloud-saves-v2`, `emulation-saves` and `download-sources` also need `launcher-5`; an Epic game needs `cloud-saves-v2-epic`, a recompilation `cloud-saves-v2-recompilation`); missing or unreachable means the request fails, never Hydra Cloud. The Cloud saves list then comes from `profile/cloud-saves/all-snapshots` (status `current`) and `profile/games/artifacts`, and the screen opens without a subscription — `SelfHostedServer.kt`, `SelfHostedInterceptor.kt`, `NetworkCloudRepository.kt` (`selfHostedCloudGames`, `savesAvailable`)
   ↳ iOS: not ported: this fork has no Mac to build or test the iOS side. Port `SelfHostedServer` into HydraNetwork's request path, with the same tests and fixtures (`SelfHostedServerTest.kt`, `SelfHostedCloudGamesTest.kt`, `self_hosted_*.json`).
 
 ### Possible gaps (no iOS equivalent planned)
@@ -2198,6 +2199,7 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - [x] Sections card: rows Account, Privacy (signed in only; `needsAccount`), Content, Hydra Classics, App (always) each with icon and chevron, dividers between -> `AppRoute.settingsSection(.account/.privacy/.content/.classics/.app)` — `SettingsScreen.kt:129-141`, `SettingsSectionScreen.kt:47-53`
 - [x] Section titles: Account, Privacy, Content, Hydra Classics (`settings_section_classics`), App; icons user, lock, eye, gamepad, info — `SettingsSectionScreen.kt:48-52`
 - [x] Spacing: sections card top padding 24dp when signed in, 8dp when signed out — `SettingsScreen.kt:131`
+- [ ] Downloads card above the sections card, signed in or not: rows "Downloads" (`settings_downloads`) and "Download sources" (`settings_download_sources`), 12dp under the cards above it (8dp when signed out), and the sections card then always 24dp below (not on iOS, see the downloads section) — `SettingsScreen.kt`
 - [x] "Sign out" outline button (error-text color, log-out icon, 48dp) ALWAYS shown, even when signed out — `SettingsScreen.kt:142-161`
 - [x] Sign-out confirm alert: title "Are you sure?" (`settings_sign_out_title`), text "Your library is linked with your current account. When signing out, your library will not be visible anymore, and no progress will be saved. Continue with sign out?" (`settings_sign_out_text`); buttons "Sign out" (error color, destructive) / "Cancel" (`settings_cancel`); dialog state survives rotation — `SettingsScreen.kt:167-187`
 - [x] Confirm calls `sessionRepository.signOut()` (ends session locally + server) and the app returns to onboarding automatically — `SettingsViewModel.kt:147-150`, `Repositories.kt:610`
@@ -2297,6 +2299,31 @@ Files: SettingsScreen.kt (S), SettingsSectionScreen.kt (SS), SettingsViewModel.k
 - Account banner scrim (`SettingsScreen.kt:219-223`) and `sharedAvatar` shared-element transition (`:203`) are Android-specific; iOS conventions (glass, matched transition) not specified.
 - `ScrollToTopOnTabReselect` (`SettingsScreen.kt:104`): iOS tab-reselect behaviour only implicitly covered.
   ↳ iOS: the root is a `List`, which ignores `scrollToTopOnTabReselect()`'s `ScrollPosition`; it scrolls to its first row through a `ScrollViewReader` instead. HydraUI's `scrollToTopOnTabReselect(firstRow:)` does the same for any `List`, and replaces that reader when Settings adopts it.
+
+## downloads (`feature/downloads`, `core/downloads`)
+Files: DownloadsScreen.kt, DownloadSourcesScreen.kt, DownloadOptionsScreen.kt, DownloadViewModels.kt, DownloadsNavigation.kt; the queue, the torrents and the unpacking are in `core/downloads`, the sources in `NetworkDownloadSourcesRepository.kt`.
+
+Not on iOS, on purpose: this fork offers downloads on Android only. Nothing below is a gap to close.
+
+### Download sources
+- [ ] Settings > Download sources: name, address and number of options of each source ("Hydra is matching it to games…" until it's ready, "Hydra couldn't read this source" if it failed), pull to refresh, add by address, remove after a confirmation. The app comes with none — `DownloadSourcesScreen.kt`
+- [ ] Sources sync both ways with `profile/download-sources`: on the self-hosted server if one is set (never Hydra Cloud then, even if the server is down), else on Hydra Cloud with a subscription. With neither they stay on the device — `NetworkDownloadSourcesRepository.kt`, `SelfHostedServer.kt`
+- [ ] A source the account couldn't take yet stays on the device and is sent again on the next refresh; one removed on another device goes here too; signing out takes the account's sources away and keeps the device's own — `NetworkDownloadSourcesRepository.kt`
+
+### Download options
+- [ ] Per game: title, size, date and source of the first 100 options; states for loading, error with "Try again", no sources, and nothing found — `DownloadOptionsScreen.kt`
+- [ ] Options with only file hoster links are listed as "Not supported yet: file hosters only" and can't be tapped — `DownloadOptionsScreen.kt`
+- [ ] Tap -> notification permission from Android 13 (it can be refused), storage permission up to Android 10 (it can't), then the Downloads screen. The same torrent can't be added twice — `DownloadOptionsScreen.kt`, `DownloadQueue.kt`
+- [ ] Needs Android 9 and a 64-bit ARM processor; other phones see the options and a note, and can't start one — `DownloadQueue.kt`
+
+### Downloads
+- [ ] One download at a time, the rest queued in order; progress, speed, pause, resume, cancel, and delete files, the last two after a confirmation — `DownloadsScreen.kt`, `DownloadQueue.kt`
+- [ ] Mobile data off by default, one switch; without an allowed network the queue waits — `DownloadsScreen.kt`, `DownloadQueue.kt`
+- [ ] ⚠︎ Free space is checked before anything is written: what's left to download, plus as much again for archives, plus 512 MB. If it isn't there, the message says how much is missing — `DownloadQueue.kt`, `DownloadProblem.kt`
+- [ ] ⚠︎ Goes on with the app closed, after it's killed and after a restart, with a progress notification: a user-initiated transfer job from Android 14, a foreground service before — `AndroidDownloadHost.kt`
+- [ ] ⚠︎ Leaves the torrent as soon as it's complete, so nothing is shared after that — `LibtorrentClient.kt`
+- [ ] Files go to `Download/Hydra/<game>`, where other apps can read them. zip, 7z and rar archives (split ones too) are unpacked there, and deleted only once that worked; one with a password or a fault stays, with a message — `DownloadQueue.kt`, `Unpacker.kt`
+- [ ] ⚠︎ Names in torrents and archives can't lead out of the game's folder (`..`, absolute paths, links) — `SafePaths.kt`
 
 ## onboarding (`feature/onboarding`)
 Files: OnboardingScreen.kt (OS), OnboardingStage.kt (ST), LibraryWall.kt (LW), SplashTunnel.kt (TU), Companion.kt (CO), HydraMark.kt (HM), OnboardingMotion.kt (OM), OnboardingViewModel.kt (VM), SignInSheet.kt (SI). The "Hydra Companion" design: a splash (stripes tunnel, then the mascot), then three steps on one shared stage. Not an AppRoute: shown by `HydraApp` when `launchState == Onboarding` (no session / not completed); analytics and the finishing haptic live in the app shell.

@@ -13,7 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 /** Lives as long as the app, for work that must finish after the screen that started it is gone. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
-internal annotation class ApplicationScope
+annotation class ApplicationScope
 
 @Module
 @InstallIn(SingletonComponent::class)

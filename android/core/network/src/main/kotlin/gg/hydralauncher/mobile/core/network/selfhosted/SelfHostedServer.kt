@@ -15,9 +15,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * A self-hosted Hydra server (hydra-server) that keeps the user's cloud saves in place of Hydra
- * Cloud, as in the desktop launcher's self-hosted fork. The server is called with the official
- * access token and checks it against Hydra itself, so there's no second sign-in.
+ * A self-hosted Hydra server (hydra-server) that keeps the user's cloud saves and download sources
+ * in place of Hydra Cloud, as in the desktop launcher's self-hosted fork. The server is called with
+ * the official access token and checks it against Hydra itself, so there's no second sign-in.
  *
  * A feature counts only once the server's `/capabilities` lists it: until then, or while the
  * server can't be reached, its requests fail rather than go to Hydra Cloud.
@@ -81,7 +81,7 @@ class SelfHostedServer(
             current = state.value
         }
         if (current.url != url || !features.all(current::supports)) {
-            // never falls back to Hydra Cloud: a self-hosted user's saves stay on their server
+            // never falls back to Hydra Cloud: a self-hosted user's data stays on their server
             throw IOException("The self-hosted server doesn't offer ${features.joinToString()}")
         }
         return url
@@ -119,10 +119,11 @@ class SelfHostedServer(
         const val CLOUD_SAVES_RECOMPILATION = "cloud-saves-v2-recompilation"
         const val LEGACY_BACKUPS = "cloud-saves-legacy"
         const val EMULATION_SAVES = "emulation-saves"
+        const val DOWNLOAD_SOURCES = "download-sources"
 
         /** Every fix launcher 5 needs; a server without it is too old for the features in [NEEDS_LAUNCHER_5]. */
         const val LAUNCHER_5 = "launcher-5"
-        private val NEEDS_LAUNCHER_5 = setOf(CLOUD_SAVES, CLOUD_SAVES_EPIC, CLOUD_SAVES_RECOMPILATION, EMULATION_SAVES)
+        private val NEEDS_LAUNCHER_5 = setOf(CLOUD_SAVES, CLOUD_SAVES_EPIC, CLOUD_SAVES_RECOMPILATION, EMULATION_SAVES, DOWNLOAD_SOURCES)
 
         private const val HEALTHY = "ok"
 
@@ -137,7 +138,7 @@ class SelfHostedServer(
 
         /**
          * The features a Hydra API request needs from the server, or null when it belongs to Hydra
-         * itself. Only save storage moves: the same paths the desktop fork routes.
+         * itself. Only saves and the user's download sources move: the same paths the desktop fork routes.
          */
         fun featuresFor(url: HttpUrl): List<String>? {
             val segments = url.pathSegments
@@ -150,6 +151,7 @@ class SelfHostedServer(
                 }
                 segments.getOrNull(1) == "games" && segments.getOrNull(2) == "artifacts" -> listOf(LEGACY_BACKUPS)
                 segments.getOrNull(1) == "emulation-saves" -> listOf(EMULATION_SAVES)
+                segments.getOrNull(1) == "download-sources" -> listOf(DOWNLOAD_SOURCES)
                 else -> null
             }
         }

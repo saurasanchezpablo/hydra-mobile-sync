@@ -85,6 +85,8 @@
     <string name="settings_classics_hero_layout">Show classics pages with Logo + Hero</string>
     <string name="settings_classics_hero_layout_subtitle">Use the regular game page artwork instead of the cover layout</string>
     <string name="settings_username_handle">@%1$s</string>
+    <string name="settings_downloads">Downloads</string>
+    <string name="settings_download_sources">Download sources</string>
     <string name="settings_self_hosted">Self-hosted server</string>
     <string name="settings_self_hosted_off">Not set up</string>
     <string name="settings_self_hosted_checking">Checking…</string>
@@ -92,7 +94,7 @@
     <string name="settings_self_hosted_online_version">Connected · hydra-server %1$s</string>
     <string name="settings_self_hosted_outdated">This server is too old for cloud saves: update it to hydra-server 5.0.2 or later</string>
     <string name="settings_self_hosted_unreachable">Can\'t reach the server</string>
-    <string name="settings_self_hosted_text">Keep your cloud saves on your own hydra-server instead of Hydra Cloud, as in the self-hosted desktop launcher. It uses your Hydra account; everything else stays on Hydra.</string>
+    <string name="settings_self_hosted_text">Keep your cloud saves and download sources on your own hydra-server instead of Hydra Cloud, as in the self-hosted desktop launcher. It uses your Hydra account; everything else stays on Hydra.</string>
     <string name="settings_self_hosted_hint" translatable="false">https://saves.example.com</string>
     <string name="settings_self_hosted_invalid">Enter an address that starts with https://</string>
     <string name="settings_self_hosted_save">Save</string>

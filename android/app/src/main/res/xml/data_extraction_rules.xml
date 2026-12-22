@@ -2,17 +2,22 @@
 <!--
     The session is sealed with a Keystore key that never leaves the device, so a restored
     copy can't be opened; the web view's cookies and storage may hold sign-in state. Offline
-    copies of the account (profile, library, friends) stay on this device too.
+    copies of the account (profile, library, friends) stay on this device too, and so do the
+    download queue, whose files don't move along, and the download sources.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="hydra_auth.xml" />
         <exclude domain="root" path="app_webview/" />
         <exclude domain="file" path="offline/" />
+        <exclude domain="file" path="downloads/" />
+        <exclude domain="file" path="download-sources.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="hydra_auth.xml" />
         <exclude domain="root" path="app_webview/" />
         <exclude domain="file" path="offline/" />
+        <exclude domain="file" path="downloads/" />
+        <exclude domain="file" path="download-sources.json" />
     </device-transfer>
 </data-extraction-rules>
