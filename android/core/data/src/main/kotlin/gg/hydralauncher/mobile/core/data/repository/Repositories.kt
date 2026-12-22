@@ -37,6 +37,7 @@ import gg.hydralauncher.mobile.core.model.DebridService
 import gg.hydralauncher.mobile.core.model.DisplayPreferences
 import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.DownloadSource
+import gg.hydralauncher.mobile.core.model.DownloadWay
 import gg.hydralauncher.mobile.core.model.EmulatorSave
 import gg.hydralauncher.mobile.core.model.Friend
 import gg.hydralauncher.mobile.core.model.FriendPage
@@ -516,7 +517,7 @@ interface DownloadSourcesRepository {
 interface DownloadsRepository {
     val downloads: StateFlow<List<GameDownload>>
 
-    /** False on phones the torrent engine can't run on. */
+    /** False on phones the torrent engine and the unpacking can't run on. */
     val supported: Boolean
 
     /** Off by default: downloads then wait for Wi-Fi. */
@@ -524,14 +525,17 @@ interface DownloadsRepository {
 
     suspend fun setMobileDataAllowed(allowed: Boolean)
 
-    /** Queues the torrent in [magnet] for a game. [sizeBytes] is what its source says, if anything. */
+    /**
+     * Queues a download for a game. [sizeBytes] is what its source says, if anything. One that failed
+     * and is started another way takes the failed one's place.
+     */
     suspend fun start(
         gameId: String,
         gameTitle: String,
         coverUrl: String?,
         optionTitle: String,
         sizeBytes: Long?,
-        magnet: String,
+        way: DownloadWay,
     ): StartDownloadResult
 
     suspend fun pause(id: String)

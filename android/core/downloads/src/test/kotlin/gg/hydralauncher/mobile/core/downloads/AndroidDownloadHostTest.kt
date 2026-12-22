@@ -2,6 +2,8 @@ package gg.hydralauncher.mobile.core.downloads
 
 import android.content.ContextWrapper
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
+import gg.hydralauncher.mobile.core.model.DownloadWay
+import gg.hydralauncher.mobile.core.model.Downloader
 import gg.hydralauncher.mobile.core.model.GameDownload
 import java.io.File
 import java.nio.file.Files
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,7 +35,7 @@ class AndroidDownloadHostTest {
         val closed = Channel<Unit>(Channel.UNLIMITED)
         override suspend fun fetchDetails(magnet: String, state: File): Boolean = true.also { state.apply { parentFile!!.mkdirs() }.writeText(magnet) }
         override fun files(state: File) = listOf(TorrentFile("data.bin", 1, isData = true))
-        override fun download(state: File, folder: File, paths: List<String?>): Flow<TorrentProgress> = flow {
+        override fun download(state: File, folder: File, paths: List<String?>): Flow<DownloadProgress> = flow {
             started.send(Unit)
             awaitCancellation()
         }
@@ -62,11 +65,12 @@ class AndroidDownloadHostTest {
         val context = ContextWrapper(null)
         val host = AndroidDownloadHost(context, DownloadNotifications(context))
         val torrents = Torrents()
+        val links = LinkDownloader(Web(OkHttpClient()) { "test" }, emptyMap())
         val base = Files.createTempDirectory("host").toFile()
-        val queue = DownloadQueue(File(base, "games"), File(base, "state"), true, torrents, Unpacker { error("Nothing to unpack") }, NoHost, Network, scope)
+        val queue = DownloadQueue(File(base, "games"), File(base, "state"), true, torrents, links, Unpacker { error("Nothing to unpack") }, NoHost, Network, scope)
         suspend fun serving() = withContext(main.coroutineContext) { host.serving }
         withTimeout(10_000) {
-            queue.start("steam:1", "Game", null, "option", null, "magnet:?xt=urn:btih:aa")
+            queue.start("steam:1", "Game", null, "option", null, DownloadWay(Downloader.Torrent, listOf("magnet:?xt=urn:btih:aa")))
             val first = main.launch { host.serve(queue, {}, {}) }
             torrents.started.receive()
             // the network rule changed: Android stops the job and starts another before the first has closed its connections

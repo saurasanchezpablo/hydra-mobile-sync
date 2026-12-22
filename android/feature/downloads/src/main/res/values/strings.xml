@@ -46,7 +46,12 @@
     <string name="downloads_failed_connection">The connection to %1$s keeps failing. What was downloaded is kept: try again later.</string>
     <string name="options_title">Download options</string>
     <string name="options_download">Download</string>
-    <string name="options_not_supported">Not supported yet: file hosters only</string>
+    <string name="options_not_supported">Not supported: the app doesn\'t know these hosters</string>
+    <string name="options_ways_title">How to download it</string>
+    <string name="options_needs">Needs setting up: %1$s</string>
+    <string name="options_need_token">Needs a token that works. Tap to set it up.</string>
+    <string name="options_need_sign_in">Needs you to be signed in</string>
+    <string name="options_need_cloud">Needs a Hydra Cloud subscription</string>
     <string name="options_already_added">This download is already in your list.</string>
     <string name="options_needs_storage">Allow access to storage to save downloads on this phone.</string>
     <string name="options_failed_title">Couldn\'t load the options</string>

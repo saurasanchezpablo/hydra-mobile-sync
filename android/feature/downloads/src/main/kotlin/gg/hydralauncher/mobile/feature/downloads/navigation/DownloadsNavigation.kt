@@ -37,6 +37,7 @@ fun NavGraphBuilder.downloadScreens(
     onGameClick: (gameId: String) -> Unit,
     onDownloadsClick: () -> Unit,
     onSourcesClick: () -> Unit,
+    onDebridClick: () -> Unit,
 ) {
     composable<DownloadsRoute> {
         ProvideNavTransition {
@@ -55,7 +56,7 @@ fun NavGraphBuilder.downloadScreens(
     }
     composable<DownloadOptionsRoute> {
         ProvideNavTransition {
-            DownloadOptionsScreen(onBack = onBack, onDownloadsClick = onDownloadsClick, onSourcesClick = onSourcesClick)
+            DownloadOptionsScreen(onBack = onBack, onDownloadsClick = onDownloadsClick, onSourcesClick = onSourcesClick, onDebridClick = onDebridClick)
         }
     }
 }

@@ -148,9 +148,9 @@ internal class NetworkDownloadSourcesRepository(
         }
         // only the first 100, as on the desktop
         return api.downloadOptions(gameId.substringBefore(':'), gameId.substringAfter(':'), ids, take = OPTIONS)
-            .filter { it.uris.isNotEmpty() }
+            .filter { it.uris.isNotEmpty() || it.uriGroups.isNotEmpty() }
             .map(DownloadOptionDto::toModel)
-            .sortedWith(compareBy<DownloadOption> { it.magnet == null }.thenByDescending { it.uploadedAt ?: 0L })
+            .sortedWith(compareBy<DownloadOption> { it.ways.isEmpty() }.thenByDescending { it.uploadedAt ?: 0L })
     }
 
     private suspend fun current(): List<SavedSource> = saved.first { it != null }.orEmpty()
@@ -265,7 +265,7 @@ private fun DownloadOptionDto.toModel() = DownloadOption(
     sizeLabel = fileSize?.takeIf { it.isNotBlank() },
     sizeBytes = fileSize?.let(::parseSize),
     uploadedAt = uploadDate?.let(::parseInstant)?.takeIf { it > 0 },
-    magnet = uris.firstOrNull { it.startsWith("magnet:", ignoreCase = true) },
+    ways = downloadWays(uris, uriGroups),
 )
 
 private fun sameUrl(a: String, b: String) = a.trim().trimEnd('/') == b.trim().trimEnd('/')

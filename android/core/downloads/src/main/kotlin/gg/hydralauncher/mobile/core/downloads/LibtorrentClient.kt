@@ -2,6 +2,7 @@ package gg.hydralauncher.mobile.core.downloads
 
 import gg.hydralauncher.mobile.core.data.local.replaceWith
 import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.model.GameDownload.Status
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -80,7 +81,7 @@ internal class LibtorrentClient(private val httpsTrackers: HttpsTrackers, privat
         }
     }
 
-    override fun download(state: File, folder: File, paths: List<String?>): Flow<TorrentProgress> = flow {
+    override fun download(state: File, folder: File, paths: List<String?>): Flow<DownloadProgress> = flow {
         val params = read(state)
         params.savePath = folder.path
         params.flags = torrent_flags_t()
@@ -98,7 +99,15 @@ internal class LibtorrentClient(private val httpsTrackers: HttpsTrackers, privat
                     val due = System.nanoTime() - savedAt > SAVE_EVERY_NS
                     val saved = (finished || due) && save(handle, state)
                     if (saved) savedAt = System.nanoTime()
-                    emit(TorrentProgress(checking, status.totalWantedDone(), status.totalWanted(), status.downloadPayloadRate().toLong(), saved))
+                    emit(
+                        DownloadProgress(
+                            status = if (checking) Status.Checking else Status.Downloading,
+                            doneBytes = status.totalWantedDone(),
+                            totalBytes = status.totalWanted(),
+                            bytesPerSecond = status.downloadPayloadRate().toLong(),
+                            saved = saved,
+                        ),
+                    )
                     if (finished) break
                     delay(PROGRESS_MS)
                 }

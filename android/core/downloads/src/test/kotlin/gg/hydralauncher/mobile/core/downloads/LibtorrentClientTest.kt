@@ -1,5 +1,6 @@
 package gg.hydralauncher.mobile.core.downloads
 
+import gg.hydralauncher.mobile.core.model.GameDownload.Status
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -245,7 +246,7 @@ class LibtorrentClientTest {
 
         shared(magnet).uploadLimit = 0
         client = newClient()
-        val downloading = client.download(state, folder, paths).onEach { delay(1) }.toList().filter { !it.checking }
+        val downloading = client.download(state, folder, paths).onEach { delay(1) }.toList().filter { it.status == Status.Downloading }
         assertTrue("${downloading.first().doneBytes} < $before", downloading.first().doneBytes >= before)
         assertArrayEquals(disc, File(folder, "disc.bin").readBytes())
     }

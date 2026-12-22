@@ -1,6 +1,8 @@
 package gg.hydralauncher.mobile.core.downloads
 
 import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.model.Downloader
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /** The queue as it's kept on disk. */
@@ -17,13 +19,20 @@ internal data class DownloadRecord(
     val gameTitle: String,
     val coverUrl: String? = null,
     val optionTitle: String,
-    val magnet: String,
+    // torrents came first
+    @SerialName("magnet") val link: String,
+    /** The links after [link], when the download comes in parts. */
+    val otherLinks: List<String> = emptyList(),
+    val downloader: Downloader = Downloader.Torrent,
     /** The name of its folder in the downloads folder. */
     val folder: String,
     val step: Step = Step.Download,
     val paused: Boolean = false,
     val failure: DownloadFailure? = null,
     val missingBytes: Long = 0,
+    val failedLink: String? = null,
+    /** Since when the debrid service has been getting the files; 0 when it isn't. */
+    val preparingSince: Long = 0,
     /** The user removed it; its files are being deleted. */
     val deleting: Boolean = false,
     /** Its place in the queue. */
@@ -34,6 +43,8 @@ internal data class DownloadRecord(
     val archives: List<List<String>> = emptyList(),
 ) {
     enum class Step { Download, Unpack, Done }
+
+    val links: List<String> get() = listOf(link) + otherLinks
 
     val isPending: Boolean get() = step != Step.Done && !paused && failure == null && !deleting
 }

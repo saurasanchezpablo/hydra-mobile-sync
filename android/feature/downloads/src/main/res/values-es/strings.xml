@@ -46,7 +46,12 @@
     <string name="downloads_failed_connection">La conexión con %1$s falla una y otra vez. Lo descargado se conserva: prueba más tarde.</string>
     <string name="options_title">Opciones de descarga</string>
     <string name="options_download">Descargar</string>
-    <string name="options_not_supported">Aún no compatible: solo servidores de archivos</string>
+    <string name="options_not_supported">No compatible: la aplicación no conoce estos servidores</string>
+    <string name="options_ways_title">Cómo descargarlo</string>
+    <string name="options_needs">Falta configurar: %1$s</string>
+    <string name="options_need_token">Necesita un token que funcione. Toca para configurarlo.</string>
+    <string name="options_need_sign_in">Necesita que inicies sesión</string>
+    <string name="options_need_cloud">Necesita una suscripción a Hydra Cloud</string>
     <string name="options_already_added">Esta descarga ya está en tu lista.</string>
     <string name="options_needs_storage">Permite el acceso al almacenamiento para guardar descargas en este teléfono.</string>
     <string name="options_failed_title">No se han podido cargar las opciones</string>

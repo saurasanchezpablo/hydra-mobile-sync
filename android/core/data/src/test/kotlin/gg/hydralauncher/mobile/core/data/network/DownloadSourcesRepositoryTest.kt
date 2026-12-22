@@ -4,6 +4,8 @@ import gg.hydralauncher.mobile.core.data.local.JsonFile
 import gg.hydralauncher.mobile.core.data.network.NetworkDownloadSourcesRepository.SavedSource
 import gg.hydralauncher.mobile.core.model.AddSourceResult
 import gg.hydralauncher.mobile.core.model.DownloadSource
+import gg.hydralauncher.mobile.core.model.DownloadWay
+import gg.hydralauncher.mobile.core.model.Downloader
 import gg.hydralauncher.mobile.core.network.createHydraApi
 import gg.hydralauncher.mobile.core.network.selfhosted.SelfHostedServer
 import java.io.File
@@ -282,21 +284,23 @@ class DownloadSourcesRepositoryTest {
     }
 
     @Test
-    fun optionsAreNewestFirstWithHostersLast() = test {
+    fun optionsAreNewestFirstWithUnknownLinksLast() = test {
         options = """[
-            {"id":"1","title":"Hoster","uris":["https://hoster.example.com/f"],"uploadDate":"2026-09-01T00:00:00.000Z","fileSize":"1 GB"},
+            {"id":"1","title":"Unknown","uris":["https://hoster.example.com/f"],"uploadDate":"2026-09-01T00:00:00.000Z","fileSize":"1 GB"},
             {"id":"2","title":"Old","uris":["magnet:?xt=urn:btih:aa"],"uploadDate":"2025-01-01T00:00:00.000Z","fileSize":"6.98 GB","downloadSourceName":"S"},
             {"id":"3","title":"New","uris":["https://hoster.example.com/f","magnet:?xt=urn:btih:bb"],"uploadDate":"2026-01-01T00:00:00.000Z"},
+            {"id":"5","title":"Parts","uris":[],"uriGroups":[["https://pixeldrain.com/u/1","https://pixeldrain.com/u/2"]],"uploadDate":"2025-06-01T00:00:00.000Z"},
             {"id":"4","title":"Nothing","uris":[]}]"""
         val repository = repository()
         assertTrue(repository.options("steam:10").isEmpty())
         assertTrue(requests.none { it.startsWith("GET /games") })
         repository.add(A)
         val found = repository.options("steam:10")
-        assertEquals(listOf("New", "Old", "Hoster"), found.map { it.title })
-        assertEquals("magnet:?xt=urn:btih:bb", found[0].magnet)
-        assertNull(found[2].magnet)
-        assertEquals("S", found[1].sourceName)
+        assertEquals(listOf("New", "Parts", "Old", "Unknown"), found.map { it.title })
+        assertEquals(DownloadWay(Downloader.Torrent, listOf("magnet:?xt=urn:btih:bb")), found[0].ways.first())
+        assertEquals(DownloadWay(Downloader.PixelDrain, listOf("https://pixeldrain.com/u/1", "https://pixeldrain.com/u/2")), found[1].ways.single())
+        assertTrue(found[3].ways.isEmpty())
+        assertEquals("S", found[2].sourceName)
     }
 
     @Test

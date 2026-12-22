@@ -12,6 +12,8 @@ import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.downloads.DownloadRecord.Step
 import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.model.DownloadWay
+import gg.hydralauncher.mobile.core.model.Downloader
 import gg.hydralauncher.mobile.core.model.GameDownload
 import gg.hydralauncher.mobile.core.model.GameDownload.Status
 import gg.hydralauncher.mobile.core.model.StartDownloadResult
@@ -21,6 +23,9 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -60,10 +65,11 @@ internal interface DownloadHost {
 internal class DownloadQueue(
     /** The public folder the games go to. */
     private val root: File,
-    /** Private: the queue, and each torrent's state. */
+    /** Private: the queue, and the state of each download. */
     private val stateFolder: File,
     override val supported: Boolean,
     private val torrents: TorrentClient,
+    private val links: LinkDownloader,
     private val unpacker: Unpacker,
     private val host: DownloadHost,
     network: NetworkMonitor,
@@ -74,6 +80,7 @@ internal class DownloadQueue(
     constructor(
         @ApplicationContext context: Context,
         torrents: TorrentClient,
+        links: LinkDownloader,
         unpacker: Unpacker,
         host: DownloadHost,
         network: NetworkMonitor,
@@ -83,7 +90,7 @@ internal class DownloadQueue(
         stateFolder = File(context.filesDir, "downloads"),
         // the torrent engine is only packed for arm64, and doesn't load before Android 9
         supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && Process.is64Bit() && "arm64-v8a" in Build.SUPPORTED_64_BIT_ABIS,
-        torrents, unpacker, host, network, scope,
+        torrents, links, unpacker, host, network, scope,
     )
 
     private data class Activity(val id: String, val status: Status, val progress: Float? = null, val bytes: Long = 0, val speed: Long = 0)
@@ -169,14 +176,19 @@ internal class DownloadQueue(
         coverUrl: String?,
         optionTitle: String,
         sizeBytes: Long?,
-        magnet: String,
+        way: DownloadWay,
     ): StartDownloadResult = withContext(Dispatchers.IO) {
-        // one at a time: two quick taps would both find the torrent missing and the folder free
+        // one at a time: two quick taps would both find the download missing and the folder free
         starting.withLock {
+            val same = saved.filterNotNull().first().downloads.firstOrNull { linkId(it.link) == linkId(way.links.first()) }
+            if (same != null) {
+                val isAnotherWay = same.failure != null && same.step == Step.Download && same.downloader != way.downloader
+                if (!isAnotherWay) return@withLock StartDownloadResult.AlreadyAdded
+                delete(same.id)
+            }
             val queue = saved.filterNotNull().first()
-            if (queue.downloads.any { torrentId(it.magnet) == torrentId(magnet) }) return@withLock StartDownloadResult.AlreadyAdded
             root.mkdirs()
-            // the exact size, with room to unpack, is checked once the torrent says what's in it
+            // the exact size, with room to unpack, is checked once it's known what's in it
             val missing = missingSpace(sizeBytes ?: 0, root.usableSpace)
             if (root.isDirectory && missing > 0) return@withLock StartDownloadResult.NoSpace(missing)
             val record = DownloadRecord(
@@ -185,7 +197,9 @@ internal class DownloadQueue(
                 gameTitle = gameTitle,
                 coverUrl = coverUrl,
                 optionTitle = optionTitle,
-                magnet = magnet,
+                link = way.links.first(),
+                otherLinks = way.links.drop(1),
+                downloader = way.downloader,
                 folder = freeFolder(gameTitle, queue),
                 queuedAt = System.currentTimeMillis(),
             )
@@ -198,7 +212,7 @@ internal class DownloadQueue(
     override suspend fun pause(id: String) = change(id) { it.copy(paused = true) }
 
     override suspend fun resume(id: String) {
-        change(id) { it.copy(paused = false, failure = null, missingBytes = 0, queuedAt = System.currentTimeMillis()) }
+        change(id) { it.copy(paused = false, failure = null, missingBytes = 0, failedLink = null, preparingSince = 0, queuedAt = System.currentTimeMillis()) }
         host.removed(id)
         startHost()
     }
@@ -221,20 +235,26 @@ internal class DownloadQueue(
         activity.first { it?.id != record.id }
         deleteTree(File(root, record.folder))
         deleteTree(unpackFolder(record.id))
-        torrentState(record.id).delete()
+        deleteStates(record.id)
         change { queue -> queue.copy(downloads = queue.downloads.filterNot { it.id == record.id }) }
     }
 
     private suspend fun work(work: Work) {
         val record = saved.value?.downloads?.firstOrNull { it.id == work.id } ?: return
         try {
-            if (work.step == Step.Download) download(record) else unpack(record)
+            when {
+                work.step != Step.Download -> unpack(record)
+                record.downloader == Downloader.Torrent -> downloadTorrent(record)
+                else -> downloadLinks(record)
+            }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {
             Log.w(TAG, "${record.step} failed", error)
             val problem = error as? DownloadProblem ?: DownloadProblem(if (error is IOException) DownloadFailure.Storage else DownloadFailure.Torrent)
-            change(record.id) { it.copy(failure = problem.failure, missingBytes = problem.missingBytes) }
+            // a magnet link says nothing to a person
+            val link = problem.link?.takeIf { it.startsWith("http") }
+            change(record.id) { it.copy(failure = problem.failure, missingBytes = problem.missingBytes, failedLink = link) }
         } finally {
             activity.value = null
         }
@@ -243,11 +263,11 @@ internal class DownloadQueue(
             ?.let { host.finished(it.toModel(activity = null, waiting = false)) }
     }
 
-    private suspend fun download(record: DownloadRecord) = try {
+    private suspend fun downloadTorrent(record: DownloadRecord) = try {
         val state = torrentState(record.id)
         if (!state.isFile) {
             activity.value = Activity(record.id, Status.FetchingDetails)
-            if (!torrents.fetchDetails(record.magnet, state)) throw DownloadProblem(DownloadFailure.NoPeers)
+            if (!torrents.fetchDetails(record.link, state)) throw DownloadProblem(DownloadFailure.NoPeers)
         }
         activity.value = Activity(record.id, Status.Checking)
         val files = torrents.files(state)
@@ -255,28 +275,50 @@ internal class DownloadQueue(
         val sizes = paths.zip(files) { path, file -> path?.let { it to file.size } }.filterNotNull().toMap()
         if (sizes.isEmpty()) throw DownloadProblem(DownloadFailure.Torrent)
         val total = sizes.values.sum()
-        val folder = File(root, record.folder)
-        if (!folder.isDirectory && !folder.mkdirs()) throw DownloadProblem(DownloadFailure.Storage)
+        val folder = gameFolder(record)
         // what comes out of an archive takes at least as much again, while the archive is still there
         val archives = archiveSets(sizes.keys.filter { '/' !in it }).flatten()
         folder.requireSpace(total - record.doneBytes + archives.sumOf(sizes::getValue))
         change(record.id) { it.copy(totalBytes = total) }
 
-        torrents.download(state, folder, paths).collect { progress ->
-            activity.value = Activity(
-                id = record.id,
-                status = if (progress.checking) Status.Checking else Status.Downloading,
-                progress = if (progress.totalBytes > 0) progress.doneBytes.toFloat() / progress.totalBytes else null,
-                bytes = progress.doneBytes,
-                speed = progress.bytesPerSecond,
-            )
-            if (progress.saved) change(record.id) { it.copy(doneBytes = progress.doneBytes) }
-        }
+        torrents.download(state, folder, paths).collect { show(record.id, it) }
         change(record.id) { it.copy(step = Step.Unpack, doneBytes = total) }
     } finally {
         // right away: while the queue waits for a network, nothing may go over the one it can't use
         withContext(NonCancellable) { torrents.close() }
     }
+
+    private suspend fun downloadLinks(record: DownloadRecord) {
+        activity.value = Activity(record.id, Status.Preparing)
+        val turn = TimeSource.Monotonic.markNow()
+        var since = record.preparingSince
+        links.download(record.downloader, record.links, linkState(record.id), gameFolder(record)).collect { progress ->
+            show(record.id, progress)
+            if (progress.status != Status.Preparing) {
+                since = 0
+                change(record.id) { it.copy(preparingSince = 0, totalBytes = progress.totalBytes) }
+                return@collect
+            }
+            val now = System.currentTimeMillis()
+            if (since == 0L) {
+                since = now
+                change(record.id) { it.copy(preparingSince = now) }
+            }
+            if (now - since > PREPARING_LIMIT.inWholeMilliseconds) throw DownloadProblem(DownloadFailure.StillPreparing)
+            // the others don't have to wait for that
+            val hasOthers = saved.value?.downloads.orEmpty().any { it.isPending && it.id != record.id }
+            if (hasOthers && turn.elapsedNow() > PREPARING_TURN) change(record.id) { it.copy(queuedAt = now) }
+        }
+        change(record.id) { it.copy(step = Step.Unpack, doneBytes = it.totalBytes) }
+    }
+
+    private suspend fun show(id: String, progress: DownloadProgress) {
+        activity.value = Activity(id, progress.status, progress.fraction, progress.doneBytes, progress.bytesPerSecond)
+        if (progress.saved) change(id) { it.copy(doneBytes = progress.doneBytes) }
+    }
+
+    private fun gameFolder(record: DownloadRecord): File =
+        File(root, record.folder).also { if (!it.isDirectory && !it.mkdirs()) throw DownloadProblem(DownloadFailure.Storage) }
 
     /** Unpacks the archives next to each other in the game's folder, and then the ones that came out of them. */
     private suspend fun unpack(record: DownloadRecord) {
@@ -311,7 +353,7 @@ internal class DownloadQueue(
             }
         }
         deleteTree(unpackFolder(record.id))
-        torrentState(record.id).delete()
+        deleteStates(record.id)
         change(record.id) { it.copy(step = Step.Done) }
     }
 
@@ -326,6 +368,13 @@ internal class DownloadQueue(
     }
 
     private fun torrentState(id: String) = File(stateFolder, "$id.torrent")
+
+    private fun linkState(id: String) = File(stateFolder, "$id.links")
+
+    private fun deleteStates(id: String) {
+        torrentState(id).delete()
+        linkState(id).delete()
+    }
 
     /** Next to the games, not in one: an archive can hold a file of any name. */
     private fun unpackFolder(id: String) = File(root, ".$id")
@@ -371,6 +420,8 @@ internal class DownloadQueue(
             progress = if (active != null) active.progress else if (totalBytes > 0) doneBytes.toFloat() / totalBytes else null,
             failure = failure,
             missingBytes = missingBytes,
+            downloader = downloader,
+            failedLink = failedLink,
         )
     }
 
@@ -378,9 +429,13 @@ internal class DownloadQueue(
         const val TAG = "Downloads"
         const val FOLDER = "Hydra"
         const val UNPACK_ROUNDS = 2
+
+        /** How long a debrid service gets to have a torrent ready, and how much of that before the next download's turn. */
+        val PREPARING_LIMIT = 30.minutes
+        val PREPARING_TURN = 30.seconds
         val TorrentId = Regex("""xt=urn:bt[a-z]+:([^&]+)""", RegexOption.IGNORE_CASE)
 
         /** The same torrent can come with different trackers. */
-        fun torrentId(magnet: String): String = (TorrentId.find(magnet)?.groupValues?.get(1) ?: magnet).lowercase()
+        fun linkId(link: String): String = TorrentId.find(link)?.groupValues?.get(1)?.lowercase() ?: link
     }
 }

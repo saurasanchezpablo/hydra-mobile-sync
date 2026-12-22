@@ -337,6 +337,7 @@ private fun HydraMainContent(viewModel: HydraAppViewModel) {
                             onGameClick = navController::navigateToGame,
                             onDownloadsClick = navController::navigateToDownloads,
                             onSourcesClick = navController::navigateToDownloadSources,
+                            onDebridClick = navController::navigateToDebrid,
                         )
                         leaderboardScreens(
                             onBack = navController::popOnce,

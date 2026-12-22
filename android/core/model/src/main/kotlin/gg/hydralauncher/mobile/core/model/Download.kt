@@ -30,8 +30,8 @@ data class DownloadOption(
     val sizeLabel: String?,
     val sizeBytes: Long?,
     val uploadedAt: Long?,
-    /** Null when the option has no torrent, only links to file hosters. */
-    val magnet: String?,
+    /** Empty when the app can't open any of its links. */
+    val ways: List<DownloadWay>,
 )
 
 /** One way to get a [DownloadOption]. */
@@ -88,6 +88,31 @@ data class DebridAccount(
 }
 
 enum class SetTokenResult { Saved, Rejected, Unreachable }
+
+/** What has to be there before a [DownloadWay] can be used. */
+enum class DownloadNeed { DebridToken, SignIn, HydraCloud }
+
+data class OfferedWay(val way: DownloadWay, val need: DownloadNeed?)
+
+/**
+ * The ways to get an option, best one first: a debrid service the user pays for, then the torrent
+ * and the hosters. Those that need something else first come last.
+ */
+fun offeredWays(ways: List<DownloadWay>, debrid: List<DebridAccount>, signedIn: Boolean, hydraCloud: Boolean): List<OfferedWay> {
+    val usable = debrid.filter { it.state == DebridAccount.State.Works || it.state == DebridAccount.State.Unknown }.map { it.service }
+    return ways.map { way ->
+        val service = way.downloader.debrid
+        OfferedWay(
+            way,
+            when {
+                service != null -> DownloadNeed.DebridToken.takeIf { service !in usable }
+                way.downloader == Downloader.VikingFile -> DownloadNeed.HydraCloud.takeIf { !hydraCloud }
+                way.downloader == Downloader.Datanodes -> DownloadNeed.SignIn.takeIf { !signedIn }
+                else -> null
+            },
+        )
+    }.sortedWith(compareBy({ it.need != null }, { it.way.downloader.debrid == null }, { it.way.downloader }))
+}
 
 /** A game's download on this device. */
 data class GameDownload(

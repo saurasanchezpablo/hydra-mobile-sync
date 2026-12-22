@@ -2,12 +2,15 @@ package gg.hydralauncher.mobile.core.downloads
 
 import gg.hydralauncher.mobile.core.data.repository.NetworkMonitor
 import gg.hydralauncher.mobile.core.model.DownloadFailure
+import gg.hydralauncher.mobile.core.model.DownloadWay
+import gg.hydralauncher.mobile.core.model.Downloader
 import gg.hydralauncher.mobile.core.model.GameDownload
 import gg.hydralauncher.mobile.core.model.GameDownload.Status
 import gg.hydralauncher.mobile.core.model.StartDownloadResult
 import java.io.File
 import java.nio.file.Files
 import java.util.Collections
+import kotlin.time.Duration
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +29,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,11 +64,11 @@ class DownloadQueueTest {
 
         override fun files(state: File) = contents.map { (path, text) -> TorrentFile(path, maxOf(text.length.toLong(), reportedSize), isData = true) }
 
-        override fun download(state: File, folder: File, paths: List<String?>): Flow<TorrentProgress> = flow {
+        override fun download(state: File, folder: File, paths: List<String?>): Flow<DownloadProgress> = flow {
             val magnet = state.readText()
             events += "start $magnet"
             try {
-                emit(TorrentProgress(checking = false, doneBytes = 1, totalBytes = 4, bytesPerSecond = 10, saved = true))
+                emit(DownloadProgress(Status.Downloading, doneBytes = 1, totalBytes = 4, bytesPerSecond = 10, saved = true))
                 finish.first { magnet in it }
                 contents.values.forEachIndexed { i, text -> File(folder, paths[i]!!).apply { parentFile!!.mkdirs() }.writeText(text) }
             } finally {
@@ -92,6 +100,7 @@ class DownloadQueueTest {
     private val network = Network()
     private val torrents = Torrents()
     private val host = Host()
+    private val sources = mutableMapOf<Downloader, LinkSource>()
     private val scopes = mutableListOf<CoroutineScope>()
     private var archives: Map<String, List<Pair<ArchiveReader.Entry, String>>> = emptyMap()
 
@@ -105,6 +114,7 @@ class DownloadQueueTest {
         stateFolder = File(base, "state"),
         supported = true,
         torrents = torrents,
+        links = LinkDownloader(Web(OkHttpClient()) { "test" }, sources, pause = { Duration.ZERO }),
         unpacker = Unpacker { volumes -> FakeArchive(archives[volumes.first().name] ?: throw DownloadProblem(DownloadFailure.BadArchive)) },
         host = host,
         network = network,
@@ -121,8 +131,10 @@ class DownloadQueueTest {
         coverUrl = null,
         optionTitle = "$name option",
         sizeBytes = size,
-        magnet = magnet(name),
+        way = torrent(name),
     )
+
+    private fun torrent(name: String) = DownloadWay(Downloader.Torrent, listOf(magnet(name)))
 
     private fun magnet(name: String) = "magnet:?xt=urn:btih:$name&tr=x"
 
@@ -360,8 +372,8 @@ class DownloadQueueTest {
         queue.add("a")
         assertEquals(StartDownloadResult.AlreadyAdded, queue.add("A"))
         File(root, "b").mkdirs()
-        queue.start("steam:b", "B", null, "b", null, magnet("b"))
-        queue.start("steam:c", "..", null, "c", null, magnet("c"))
+        queue.start("steam:b", "B", null, "b", null, torrent("b"))
+        queue.start("steam:c", "..", null, "c", null, torrent("c"))
         val folders = queue.downloads.first { it.size == 3 }.associate { it.gameId to it.folder }
         assertEquals("Download/Hydra/Game", folders["steam:c"])
         assertTrue(folders.getValue("steam:b").startsWith("Download/Hydra/B"))
@@ -373,6 +385,82 @@ class DownloadQueueTest {
         val results = coroutineScope { List(20) { async(Dispatchers.IO) { queue.add("a") } }.awaitAll() }
         assertEquals(1, results.count { it == StartDownloadResult.Started })
         assertEquals(1, queue.downloads.first { it.isNotEmpty() }.size)
+    }
+
+    private suspend fun DownloadQueue.addLink(name: String, downloader: Downloader = Downloader.TorBox, link: String = "https://hoster.example/$name") =
+        start("steam:$name", name, null, "$name option", null, DownloadWay(downloader, listOf(link)))
+
+    @Test
+    fun linksAreDownloadedAndUnpackedLikeTorrents() = test {
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = MockResponse.Builder().body("archive").build()
+            }
+            server.start()
+            sources[Downloader.PixelDrain] = LinkSource { listOf(RemoteFile("game.zip", 7) { FileAddress(server.url("/f")) }) }
+            archives = mapOf("game.zip" to listOf(entry("Game.exe")))
+            val queue = queue()
+            queue.addLink("a", Downloader.PixelDrain)
+            queue.launchRun().join()
+            val done = queue.await("a", Status.Completed)
+            assertEquals(setOf("Game.exe"), files("a"))
+            assertEquals(Downloader.PixelDrain to 7L, done.downloader to done.totalBytes)
+            assertTrue(File(base, "state").list()!!.none { it.endsWith(".links") })
+            assertTrue(torrents.events.isEmpty())
+        }
+    }
+
+    @Test
+    fun aLinkThatFailedIsNamedAndCanBeReplacedByAnotherWay() = test {
+        sources[Downloader.Gofile] = LinkSource { throw DownloadProblem(DownloadFailure.LinkDead) }
+        sources[Downloader.RealDebrid] = LinkSource { throw DownloadProblem(DownloadFailure.TokenRejected) }
+        val queue = queue()
+        queue.addLink("a", Downloader.Gofile)
+        queue.addLink("b", Downloader.RealDebrid, magnet("b"))
+        queue.launchRun().join()
+        val dead = queue.await("a", Status.Failed)
+        assertEquals(DownloadFailure.LinkDead to "https://hoster.example/a", dead.failure to dead.failedLink)
+        val rejected = queue.await("b", Status.Failed)
+        assertEquals(DownloadFailure.TokenRejected to null, rejected.failure to rejected.failedLink)
+
+        assertEquals(StartDownloadResult.AlreadyAdded, queue.addLink("b", Downloader.RealDebrid, magnet("b")))
+        assertEquals(StartDownloadResult.Started, queue.add("b"))
+        val replaced = queue.downloads.first { all -> all.none { it.gameTitle == "b" && it.status == Status.Failed } && all.any { it.gameTitle == "b" } }
+        assertEquals(Downloader.Torrent, replaced.single { it.gameTitle == "b" }.downloader)
+        // while it's going, it's the same download either way
+        assertEquals(StartDownloadResult.AlreadyAdded, queue.addLink("b", Downloader.RealDebrid, magnet("b")))
+    }
+
+    @Test
+    fun aServiceThatNeverGetsReadyIsGivenUpOn() = test {
+        sources[Downloader.TorBox] = LinkSource { throw NotReady(0.5f) }
+        val queue = queue()
+        queue.addLink("a")
+        val run = queue.launchRun()
+        assertEquals(0.5f, queue.downloads.first { all -> all.any { it.status == Status.Preparing && it.progress != null } }.single().progress)
+        val state = File(base, "state/queue.json")
+        while ("preparingSince" !in state.readText()) delay(10)
+        run.cancelAndJoin()
+        scopes.last().coroutineContext[Job]!!.cancelAndJoin()
+
+        // more than half an hour later
+        state.writeText(state.readText().replace(Regex("\"preparingSince\":\\d+"), "\"preparingSince\":1"))
+        val second = queue()
+        second.launchRun().join()
+        assertEquals(DownloadFailure.StillPreparing, second.await("a", Status.Failed).failure)
+    }
+
+    @Test
+    fun readsTheListOfEarlierVersions() = test {
+        File(base, "state").mkdirs()
+        File(base, "state/queue.json").writeText(
+            """{"mobileData":true,"downloads":[{"id":"1","gameId":"steam:a","gameTitle":"a","optionTitle":"a option","magnet":"${magnet("a")}","folder":"a","queuedAt":1}]}""",
+        )
+        torrents.finish.value = setOf(magnet("a"))
+        val queue = queue()
+        queue.launchRun().join()
+        assertEquals(Downloader.Torrent, queue.await("a", Status.Completed).downloader)
+        assertTrue(queue.mobileDataAllowed.value)
     }
 
     private fun files(game: String) = File(root, game).walkTopDown().filter { it.isFile }.map { it.relativeTo(File(root, game)).path }.toSet()

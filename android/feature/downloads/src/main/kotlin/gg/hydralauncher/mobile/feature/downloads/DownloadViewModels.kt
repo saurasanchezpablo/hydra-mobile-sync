@@ -5,16 +5,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import gg.hydralauncher.mobile.core.data.repository.CloudRepository
 import gg.hydralauncher.mobile.core.data.repository.DebridRepository
 import gg.hydralauncher.mobile.core.data.repository.DownloadSourcesRepository
 import gg.hydralauncher.mobile.core.data.repository.DownloadsRepository
+import gg.hydralauncher.mobile.core.data.repository.SessionRepository
 import gg.hydralauncher.mobile.core.model.AddSourceResult
 import gg.hydralauncher.mobile.core.model.DebridAccount
 import gg.hydralauncher.mobile.core.model.DebridService
 import gg.hydralauncher.mobile.core.model.DownloadOption
 import gg.hydralauncher.mobile.core.model.DownloadSource
+import gg.hydralauncher.mobile.core.model.DownloadWay
+import gg.hydralauncher.mobile.core.model.OfferedWay
 import gg.hydralauncher.mobile.core.model.SetTokenResult
 import gg.hydralauncher.mobile.core.model.StartDownloadResult
+import gg.hydralauncher.mobile.core.model.offeredWays
 import gg.hydralauncher.mobile.feature.downloads.navigation.DownloadOptionsRoute
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -24,6 +29,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -31,6 +37,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -135,6 +142,9 @@ class DownloadOptionsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val sources: DownloadSourcesRepository,
     private val downloads: DownloadsRepository,
+    debrid: DebridRepository,
+    session: SessionRepository,
+    cloud: CloudRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<DownloadOptionsRoute>()
@@ -143,6 +153,14 @@ class DownloadOptionsViewModel @Inject constructor(
 
     private val state = MutableStateFlow<DownloadOptionsUiState>(DownloadOptionsUiState.Loading)
     val uiState: StateFlow<DownloadOptionsUiState> = state.asStateFlow()
+
+    /** What the user has to download with. */
+    data class Access(val debrid: List<DebridAccount>, val signedIn: Boolean, val hydraCloud: Boolean) {
+        fun waysOf(option: DownloadOption): List<OfferedWay> = offeredWays(option.ways, debrid, signedIn, hydraCloud)
+    }
+
+    val access: StateFlow<Access> = combine(debrid.accounts, session.signedIn, cloud.cloudActive, ::Access)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Access(debrid.accounts.value, session.signedIn.value, cloud.cloudActive.value))
 
     private val startedChannel = Channel<StartDownloadResult>(Channel.BUFFERED)
     val started: Flow<StartDownloadResult> = startedChannel.receiveAsFlow()
@@ -192,10 +210,9 @@ class DownloadOptionsViewModel @Inject constructor(
         }
     }
 
-    fun start(option: DownloadOption) {
-        val magnet = option.magnet ?: return
+    fun start(option: DownloadOption, way: DownloadWay) {
         viewModelScope.launch {
-            startedChannel.send(downloads.start(route.gameId, route.title, route.coverUrl, option.title, option.sizeBytes, magnet))
+            startedChannel.send(downloads.start(route.gameId, route.title, route.coverUrl, option.title, option.sizeBytes, way))
         }
     }
 }

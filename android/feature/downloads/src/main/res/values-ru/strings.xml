@@ -46,7 +46,12 @@
     <string name="downloads_failed_connection">Соединение с %1$s постоянно прерывается. Загруженное сохранено: попробуйте позже.</string>
     <string name="options_title">Варианты загрузки</string>
     <string name="options_download">Загрузить</string>
-    <string name="options_not_supported">Пока не поддерживается: только файлообменники</string>
+    <string name="options_not_supported">Не поддерживается: приложение не знает эти файлообменники</string>
+    <string name="options_ways_title">Как загрузить</string>
+    <string name="options_needs">Нужно настроить: %1$s</string>
+    <string name="options_need_token">Нужен рабочий токен. Нажмите, чтобы настроить.</string>
+    <string name="options_need_sign_in">Нужно войти в аккаунт</string>
+    <string name="options_need_cloud">Нужна подписка Hydra Cloud</string>
     <string name="options_already_added">Эта загрузка уже есть в списке.</string>
     <string name="options_needs_storage">Разрешите доступ к хранилищу, чтобы сохранять загрузки на этот телефон.</string>
     <string name="options_failed_title">Не удалось загрузить варианты</string>
