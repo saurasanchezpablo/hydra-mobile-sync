@@ -13,7 +13,8 @@ import gg.hydralauncher.mobile.core.model.SaveSyncResult
 import gg.hydralauncher.mobile.core.model.SaveSyncStep
 import gg.hydralauncher.mobile.core.network.auth.AuthTokenSource
 import java.io.File
-import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +104,12 @@ internal class SyncReply(
 
 private fun SyncReply.report() = SaveSyncReport(result(), phoneChangedAt?.let(::millis), serverChangedAt?.let(::millis))
 
-private fun millis(date: String): Long? = runCatching { Instant.parse(date).toEpochMilli() }.getOrNull()
+/** Not with `Instant`, which reads no offset like `+00:00` before Android 14. */
+private fun millis(date: String): Long? = try {
+    OffsetDateTime.parse(date).toInstant().toEpochMilli()
+} catch (_: DateTimeParseException) {
+    null
+}
 
 private fun SyncReply.result(): SaveSyncResult = when (error) {
     null -> when (state) {

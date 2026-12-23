@@ -117,6 +117,11 @@ class EngineSaveSyncRepositoryTest {
 
     @Test
     fun `a conflict says when each side changed`() = runTest {
+        answer = { reply(state = "conflict", phone = "1970-01-01T00:00:01.500Z", server = "1970-01-01T00:00:02.500+00:00") }
+        assertEquals(
+            SaveSyncReport(SaveSyncResult.Conflict, phoneChangedAt = 1500, serverChangedAt = 2500),
+            report(SaveSyncStep.BothWays),
+        )
         answer = { reply(state = "conflict", phone = "1970-01-01T00:00:01.500Z", server = "some day") }
         assertEquals(SaveSyncReport(SaveSyncResult.Conflict, phoneChangedAt = 1500), report(SaveSyncStep.BothWays))
     }

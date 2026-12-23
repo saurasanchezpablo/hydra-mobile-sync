@@ -56,8 +56,8 @@ import gg.hydralauncher.mobile.core.network.model.SteamAppDetailsDto
 import gg.hydralauncher.mobile.core.network.model.UserFriendDto
 import gg.hydralauncher.mobile.core.network.model.UserGameDto
 import gg.hydralauncher.mobile.core.network.model.UserProfileDto
-import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -635,8 +635,9 @@ internal fun UserProfileDto.toBadges(catalogue: Map<String, BadgeDto>): List<Bad
     }.sortedByDescending { it.unlockedAt }
 }
 
+/** Not with `Instant.parse`, which reads no offset like hydra-server's `+00:00` before Android 14. */
 internal fun parseInstant(value: String): Long =
-    runCatching { Instant.parse(value).toEpochMilli() }.getOrDefault(0L)
+    runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrDefault(0L)
 
 private val HtmlTag = Regex("<[^>]+>")
 private val NumericEntity = Regex("&#(x?[0-9a-fA-F]+);")
