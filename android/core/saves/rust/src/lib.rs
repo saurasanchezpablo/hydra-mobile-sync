@@ -23,7 +23,9 @@ use hydra_cloud_save::model::{
     CloudSaveState, ConflictResolution, FileIdentity, GameId, RemoteSnapshotSummary, SyncAction,
     SyncAnchor, SyncResult, SyncTrigger,
 };
-use hydra_cloud_save::{Ctx, Error, Result, anchors, context, launch, restore_plan, sync};
+use hydra_cloud_save::{
+    Ctx, Error, Result, anchors, context, contract, launch, restore_plan, sync,
+};
 use hydra_core::api::HydraApi;
 use hydra_core::self_hosted::{self, probe, subscription};
 use hydra_db::{Db, keys};
@@ -85,7 +87,8 @@ pub struct Reply {
     pub action: Option<&'static str>,
     pub state: Option<&'static str>,
     pub error: Option<String>,
-    /// In a conflict, when each side's save last changed.
+    /// In a conflict, when each side's save last changed: the date of its newest file, so not when
+    /// it was uploaded.
     pub phone_changed_at: Option<String>,
     pub server_changed_at: Option<String>,
 }
@@ -144,9 +147,10 @@ impl Saves {
                 {
                     in_step.insert(game);
                 }
-                let files = analysis.local.source_files.into_iter();
-                let on_phone = files.map(|file| file.last_modified_at).max();
-                let on_server = analysis.active_remote_snapshot.map(|save| save.updated_at);
+                let on_phone = analysis.local.source_files.iter();
+                let on_phone = newest(on_phone.map(|file| &file.last_modified_at));
+                let on_server = analysis.remote_manifest.iter().flat_map(|save| &save.files);
+                let on_server = newest(on_server.map(|file| &file.last_modified_at));
                 Reply {
                     action: Some(result.action.as_str()),
                     state: Some(result.final_state.as_str()),
@@ -378,6 +382,13 @@ fn still_has(save: Option<&RemoteSnapshotSummary>, last: &SyncAnchor) -> bool {
     })
 }
 
+/// As text the dates can't be compared: a PC may write them in another form.
+fn newest<'a>(dates: impl Iterator<Item = &'a String>) -> Option<String> {
+    dates
+        .max_by_key(|date| contract::parse_date_ms(date))
+        .cloned()
+}
+
 fn sha256(file: &Path) -> io::Result<String> {
     let mut hash = Sha256::new();
     io::copy(&mut File::open(file)?, &mut hash)?;
@@ -440,6 +451,18 @@ mod tests {
                 "phoneChangedAt": none, "serverChangedAt": none,
             })
         );
+    }
+
+    #[test]
+    fn the_newest_date_is_found_in_any_form() {
+        let dates = [
+            "2026-12-21T09:00:00.000000000Z",
+            "2026-12-21T12:00:00+05:00",
+            "2026-12-20T23:00:00.000Z",
+        ]
+        .map(String::from);
+        assert_eq!(newest(dates.iter()).as_ref(), Some(&dates[0]));
+        assert_eq!(newest([].iter()), None);
     }
 
     #[test]

@@ -8,7 +8,7 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use hydra_saves::{NO_PREFIX, OFFLINE, OUTSIDE, Request, Step, UNSUPPORTED};
 use support::*;
@@ -19,11 +19,19 @@ const RULES: [&str; 3] = [
     "<base>/Saves",
 ];
 
-fn save_everywhere(machine: &Machine, progress: &str) {
+fn save_files(machine: &Machine) -> [PathBuf; 3] {
     let home = machine.home();
-    write(&home.join("AppData/Roaming/My Game/profile.dat"), progress);
-    write(&home.join("Documents/My Games/slot 1.sav"), progress);
-    write(&machine.folder.join("Saves/deep/world.dat"), progress);
+    [
+        home.join("AppData/Roaming/My Game/profile.dat"),
+        home.join("Documents/My Games/slot 1.sav"),
+        machine.folder.join("Saves/deep/world.dat"),
+    ]
+}
+
+fn save_everywhere(machine: &Machine, progress: &str) {
+    for file in save_files(machine) {
+        write(&file, progress);
+    }
 }
 
 fn everywhere(progress: &str) -> BTreeMap<String, String> {
@@ -126,6 +134,30 @@ fn in_a_conflict_nothing_changes_until_one_side_is_chosen() {
         pc.start();
         assert_eq!(pc.machine.files(), everywhere(kept));
     }
+}
+
+#[test]
+#[ignore = "needs a server: test.sh"]
+fn in_a_conflict_the_dates_are_those_of_the_saves_not_of_the_upload() {
+    Connection::start();
+    let (account, game) = (Account::new("dates"), Game::new(&RULES));
+    let (pc, phone) = (Pc::new(&account, &game), Phone::new(&account, &game));
+    save_everywhere(&phone.machine, "phone");
+    // played the day before, uploaded only now
+    pc.play(|machine| {
+        save_everywhere(machine, "PC");
+        let yesterday = SystemTime::now() - Duration::from_secs(24 * 60 * 60);
+        for file in save_files(machine) {
+            let file = fs::File::options().write(true).open(file).unwrap();
+            file.set_modified(yesterday).unwrap();
+        }
+    });
+    let reply = phone.sync(Step::BeforeGame);
+    assert!(
+        reply.server_changed_at < reply.phone_changed_at,
+        "{reply:?}"
+    );
+    assert_conflict(reply);
 }
 
 #[test]
