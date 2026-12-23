@@ -47,8 +47,8 @@ class SaveSyncer internal constructor(
         player: HydraPlayer,
     ) : this(store, repository, selfHosted, network, player::isBusy, player::saveSyncGame)
 
-    /** Whether there is a server to sync with. */
-    internal val on: Flow<Boolean> = selfHosted.status.map { it.url != null && repository.supported }
+    /** Whether there is a server to sync with, on a phone that can. */
+    internal val available: Flow<Boolean> = selfHosted.status.map { it.url != null && repository.supported }
 
     private val _syncing = MutableStateFlow<String?>(null)
 

@@ -111,7 +111,7 @@ fun PlaySection(game: Game) {
         if (starting && session is SessionState.Launching && (session.step == LaunchStep.Template || session.step == LaunchStep.Shaders)) {
             Text(stringResource(R.string.play_preparing), style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
         }
-        val savesOn by viewModel.saves.on.collectAsStateWithLifecycle(initialValue = false)
+        val savesOn by viewModel.saves.available.collectAsStateWithLifecycle(initialValue = false)
         val syncing by viewModel.saves.syncing.collectAsStateWithLifecycle()
         if (savesOn && setup != null) {
             SavesLine(
