@@ -36,6 +36,7 @@ internal class DownloadNotifications @Inject constructor(@ApplicationContext pri
             ).joinToString(" · ")
             Status.Unpacking -> context.getString(R.string.downloads_unpacking)
             Status.WaitingForNetwork -> context.getString(R.string.downloads_waiting)
+            Status.WaitingForGame -> context.getString(R.string.downloads_waiting_game)
             else -> context.getString(R.string.downloads_preparing)
         }
         val others = pending.size - 1
@@ -44,7 +45,7 @@ internal class DownloadNotifications @Inject constructor(@ApplicationContext pri
             .setContentTitle(current?.gameTitle ?: context.getString(R.string.downloads_channel))
             .setContentText(line)
             .setSubText(if (others > 0) context.resources.getQuantityString(R.plurals.downloads_queued, others, others) else null)
-            .setProgress(100, percent ?: 0, percent == null && current?.status != Status.WaitingForNetwork)
+            .setProgress(100, percent ?: 0, percent == null && current?.status !in Waiting)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -86,6 +87,7 @@ internal class DownloadNotifications @Inject constructor(@ApplicationContext pri
         const val PROGRESS_ID = 41_001
         private const val FINISHED_ID = 41_002
         private const val CHANNEL = "downloads"
+        private val Waiting = setOf(Status.WaitingForNetwork, Status.WaitingForGame)
         private val Idle = setOf(Status.Paused, Status.Completed, Status.Failed)
     }
 }

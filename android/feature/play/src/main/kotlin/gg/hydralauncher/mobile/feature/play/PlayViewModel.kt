@@ -151,6 +151,8 @@ internal class PlayViewModel @Inject constructor(
         if (player == GamePlayer.GameNative && setup != null) viewModelScope.launch { identify(gameId, setup) }
     }
 
+    fun setPerformance(gameId: String, performance: Performance) = store.update(gameId) { it?.copy(performance = performance) }
+
     private suspend fun identify(gameId: String, setup: PlaySetup): PlaySetup {
         val identified = withContext(Dispatchers.IO) { gameNative.identify(setup) }
         store.update(gameId) { it?.copy(gameNativeId = identified.gameNativeId) }

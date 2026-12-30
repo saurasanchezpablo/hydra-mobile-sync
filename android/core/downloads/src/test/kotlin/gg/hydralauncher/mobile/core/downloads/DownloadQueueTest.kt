@@ -93,6 +93,7 @@ class DownloadQueueTest {
     private val host = Host()
     private val scopes = mutableListOf<CoroutineScope>()
     private var archives: Map<String, List<Pair<ArchiveReader.Entry, String>>> = emptyMap()
+    private var onUnpack: () -> Unit = {}
 
     @After
     fun tearDown() = scopes.forEach { it.cancel() }
@@ -104,7 +105,10 @@ class DownloadQueueTest {
         stateFolder = File(base, "state"),
         supported = true,
         torrents = torrents,
-        unpacker = Unpacker { volumes -> FakeArchive(archives[volumes.first().name] ?: throw DownloadProblem(DownloadFailure.BadArchive)) },
+        unpacker = Unpacker { volumes ->
+            onUnpack()
+            FakeArchive(archives[volumes.first().name] ?: throw DownloadProblem(DownloadFailure.BadArchive))
+        },
         host = host,
         network = network,
         scope = scope(),
@@ -184,6 +188,43 @@ class DownloadQueueTest {
         queue.await("a", Status.WaitingForNetwork)
         // nothing stays connected over the network that isn't allowed
         assertEquals(listOf("stop ${magnet("a")}", "close"), torrents.events.takeLast(2))
+    }
+
+    @Test
+    fun aDownloadWaitsForAGameToEnd() = test {
+        val queue = queue()
+        queue.add("a")
+        queue.launchRun()
+        queue.await("a", Status.Downloading)
+        queue.setGameRunning(true)
+        queue.await("a", Status.WaitingForGame)
+        while (torrents.events.last() != "close") kotlinx.coroutines.delay(10)
+        queue.setGameRunning(false)
+        queue.await("a", Status.Downloading)
+        assertEquals(2, torrents.events.count { it.startsWith("start") })
+    }
+
+    @Test
+    fun unpackingStopsForAGameAndGoesOnWhereItWas() = test {
+        torrents.contents = mapOf("Game.zip" to "zip")
+        val queue = queue()
+        var unpacked = 0
+        onUnpack = {
+            unpacked++
+            queue.setGameRunning(true)
+        }
+        archives = mapOf("Game.zip" to listOf(entry("one.bin"), entry("two.bin")))
+        torrents.finish.value = setOf(magnet("a"))
+        queue.add("a")
+        val run = queue.launchRun()
+        queue.await("a", Status.WaitingForGame)
+        kotlinx.coroutines.delay(100)
+        assertTrue(run.isActive)
+        assertFalse(File(root, "a/.unpacking/two.bin").exists())
+        queue.setGameRunning(false)
+        run.join()
+        assertEquals(1, unpacked)
+        assertEquals("two.bin", File(root, "a/two.bin").readText())
     }
 
     @Test

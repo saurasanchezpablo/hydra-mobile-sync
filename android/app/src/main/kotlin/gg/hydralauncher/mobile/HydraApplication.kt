@@ -10,6 +10,7 @@ import coil3.disk.directory
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import gg.hydralauncher.mobile.analytics.Analytics
+import gg.hydralauncher.mobile.feature.play.DownloadPauser
 import gg.hydralauncher.mobile.feature.play.PlaytimeReporter
 import gg.hydralauncher.mobile.feature.play.SaveSyncer
 import gg.hydralauncher.mobile.push.AppForeground
@@ -31,6 +32,7 @@ class HydraApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var analytics: Lazy<Analytics>
     @Inject lateinit var playtimeReporter: Lazy<PlaytimeReporter>
     @Inject lateinit var saveSyncer: Lazy<SaveSyncer>
+    @Inject lateinit var downloadPauser: Lazy<DownloadPauser>
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -44,6 +46,7 @@ class HydraApplication : Application(), SingletonImageLoader.Factory {
         analytics.get().start()
         playtimeReporter.get().start(scope)
         saveSyncer.get().start(scope)
+        downloadPauser.get().start(scope)
     }
 
     /** Windows games run in a process of their own, which Android also starts with this class. */

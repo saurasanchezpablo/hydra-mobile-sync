@@ -53,7 +53,7 @@ data class GameDownload(
     /** With [DownloadFailure.NoSpace]: how much has to be freed. */
     val missingBytes: Long = 0,
 ) {
-    enum class Status { Queued, WaitingForNetwork, FetchingDetails, Checking, Downloading, Unpacking, Paused, Completed, Failed }
+    enum class Status { Queued, WaitingForNetwork, WaitingForGame, FetchingDetails, Checking, Downloading, Unpacking, Paused, Completed, Failed }
 }
 
 enum class DownloadFailure {
