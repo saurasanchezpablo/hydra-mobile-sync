@@ -12,6 +12,7 @@
     <application
         android:name=".HydraApplication"
         android:allowBackup="true"
+        android:appCategory="game"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:enableOnBackInvokedCallback="true"
@@ -167,6 +168,9 @@
         <receiver
             android:name=".push.ChatActionReceiver"
             android:exported="false" />
+        <meta-data
+            android:name="android.game_mode_config"
+            android:resource="@xml/game_mode_config" />
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"
             android:value="false" />
