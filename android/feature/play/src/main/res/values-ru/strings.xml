@@ -8,6 +8,7 @@
     <string name="play_options">Параметры запуска</string>
     <string name="play_busy">Уже запущена другая игра. Сначала закройте её.</string>
     <string name="play_failed">Не удалось запустить игру.</string>
+    <string name="play_refused">Этот файл нельзя запустить здесь. Возможно, он повреждён, загружен не полностью или создан для 16-битной Windows.</string>
     <string name="play_crashed">Игра закрылась, не запустившись.</string>
     <string name="play_problem_memory">Телефону не хватило памяти, и он закрыл игру.</string>
     <string name="play_problem_windows">Произошёл сбой в среде Windows или в графическом драйвере.</string>
@@ -28,6 +29,7 @@
     <string name="play_files_missing">Файлов игры там больше нет. Выберите папку ещё раз.</string>
     <string name="play_program">Запускаемая программа</string>
     <string name="play_installer_note">Это установщик. Установите игру на диск D (это память телефона), затем выберите папку, в которую она установлена.</string>
+    <string name="play_installer_closed">Установщик закрылся. Если игра не установилась, причина может быть указана в логе.</string>
     <string name="play_player">Чем запускать</string>
     <string name="play_player_hydra_note">Запускается прямо в этом приложении</string>
     <string name="play_player_gamenative_note">Открывается в приложении GameNative</string>

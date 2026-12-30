@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -70,6 +71,7 @@ fun PlaySection(game: Game) {
                 }
                 PlayResult.Busy -> launch { snackbar.showSnackbar(resources.getString(R.string.play_busy)) }
                 PlayResult.Failed -> launch { snackbar.showSnackbar(resources.getString(R.string.play_failed)) }
+                PlayResult.Refused -> launch { snackbar.showSnackbar(resources.getString(R.string.play_refused)) }
             }
         }
     }
@@ -125,7 +127,14 @@ fun PlaySection(game: Game) {
             )
         }
         val ended = (session as? SessionState.Idle)?.last?.takeIf { it.gameId != null && it.gameId == setup?.engineGameId }
-        if (ended != null && (ended.problem != null || !ended.reachedDesktop)) CrashNote(sdk, ended)
+        if (ended != null && setup != null) {
+            when {
+                ended.problem != null || !ended.reachedDesktop ->
+                    EndedNote(sdk, ended, ended.problem?.let(::problemText) ?: R.string.play_crashed, HydraColors.ErrorText)
+                // Only the person can tell whether it worked, so the log is always there.
+                isInstaller(File(setup.exe)) -> EndedNote(sdk, ended, R.string.play_installer_closed, HydraColors.Secondary)
+            }
+        }
     }
 
     if (sheetOpen) {
@@ -155,13 +164,13 @@ fun PlaySection(game: Game) {
 }
 
 @Composable
-private fun CrashNote(sdk: AmphoraSdk, ended: EndedSession) {
+private fun EndedNote(sdk: AmphoraSdk, ended: EndedSession, @StringRes text: Int, color: Color) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            stringResource(ended.problem?.let(::problemText) ?: R.string.play_crashed),
+            stringResource(text),
             style = MaterialTheme.typography.bodySmall,
-            color = HydraColors.ErrorText,
+            color = color,
             modifier = Modifier.weight(1f),
         )
         HydraTextButton(stringResource(R.string.play_share_log), onClick = { context.shareLog(sdk, ended.id) })

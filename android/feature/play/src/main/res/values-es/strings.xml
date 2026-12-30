@@ -8,6 +8,7 @@
     <string name="play_options">Opciones de juego</string>
     <string name="play_busy">Hay otro juego abierto. Ciérralo primero.</string>
     <string name="play_failed">No se pudo iniciar el juego.</string>
+    <string name="play_refused">Este archivo no se puede ejecutar aquí. Puede que esté dañado o incompleto, o que sea para Windows de 16 bits.</string>
     <string name="play_crashed">El juego se cerró antes de iniciarse.</string>
     <string name="play_problem_memory">El teléfono se quedó sin memoria y cerró el juego.</string>
     <string name="play_problem_windows">Falló el entorno de Windows o el controlador gráfico.</string>
@@ -28,6 +29,7 @@
     <string name="play_files_missing">Los archivos del juego ya no están ahí. Vuelve a elegir la carpeta.</string>
     <string name="play_program">Programa que se inicia</string>
     <string name="play_installer_note">Esto es un instalador. Instala el juego en la unidad D, que es el almacenamiento del teléfono, y luego elige la carpeta donde se instaló.</string>
+    <string name="play_installer_closed">El instalador se cerró. Si no instaló el juego, puede que el registro diga por qué.</string>
     <string name="play_player">Jugar con</string>
     <string name="play_player_hydra_note">Funciona dentro de esta app</string>
     <string name="play_player_gamenative_note">Se abre en la app GameNative</string>

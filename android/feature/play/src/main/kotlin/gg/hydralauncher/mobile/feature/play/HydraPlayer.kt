@@ -42,6 +42,9 @@ internal sealed interface PlayResult {
     /** Someone has to choose between the phone's save and the server's first. */
     data object SaveConflict : PlayResult
     data object Failed : PlayResult
+
+    /** The player can't run this file at all. */
+    data object Refused : PlayResult
 }
 
 /** Android 11 and later: game folders can only be read by path with access to all files. */
@@ -105,7 +108,7 @@ internal class HydraPlayer @Inject constructor(
         if (!hasFileAccess() || !File(setup.exe).isFile || runtime !is RuntimeState.Ready || support() == PlayerSupport.Unsupported) {
             return PlayResult.NeedsSetup
         }
-        val game = engineGame(sdk, gameId, setup, title) ?: return PlayResult.Failed
+        val game = engineGame(sdk, gameId, setup, title) ?: return PlayResult.Refused
         playerSettings(File(setup.exe), setup.performance).forEach { (id, value) ->
             sdk.settings.setGame(game, id, value)?.let { Log.w("HydraPlayer", "Amphora refused $id: $it") }
         }

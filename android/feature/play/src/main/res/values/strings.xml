@@ -8,6 +8,7 @@
     <string name="play_options">Play options</string>
     <string name="play_busy">Another game is running. Close it first.</string>
     <string name="play_failed">The game couldn\'t start.</string>
+    <string name="play_refused">This file can\'t run here. It may be damaged or incomplete, or made for 16-bit Windows.</string>
     <string name="play_crashed">The game closed before it started.</string>
     <string name="play_problem_memory">The phone ran out of memory and closed the game.</string>
     <string name="play_problem_windows">The Windows environment or the graphics driver crashed.</string>
@@ -28,6 +29,7 @@
     <string name="play_files_missing">The game\'s files aren\'t there anymore. Choose the folder again.</string>
     <string name="play_program">Program to start</string>
     <string name="play_installer_note">This is an installer. Install the game to drive D, which is the phone\'s storage, then choose the folder it was installed to.</string>
+    <string name="play_installer_closed">The installer closed. If it didn\'t install the game, its log may say why.</string>
     <string name="play_player">Play with</string>
     <string name="play_player_hydra" translatable="false">Hydra</string>
     <string name="play_player_hydra_note">Runs inside this app</string>
