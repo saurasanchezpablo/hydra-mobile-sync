@@ -613,7 +613,8 @@ Opened from a profile's game list when the viewer can compare, else that tap ope
 
 Android only. iOS doesn't let an app run native code it downloaded, which is how the built-in player works, and GameNative is an Android app. The game page on iOS has no Play button and nothing in its place.
 
-- What iOS leaves out: the Play button and its sheet (`PlaySection.kt`, `PlaySheet.kt`), taking the game's folder from its finished download (`PlayViewModel.kt`), the access to all files it asks for, the playtime it sends with `PUT profile/games/{shop}/{objectId}` (`PlaytimeReporter.kt`), and the engine that syncs those games' saves with a self-hosted server (`core/saves`), which no screen uses yet.
+- What iOS leaves out: the Play button and its sheet (`PlaySection.kt`, `PlaySheet.kt`), taking the game's folder from its finished download (`PlayViewModel.kt`), the access to all files it asks for, the playtime it sends with `PUT profile/games/{shop}/{objectId}` (`PlaytimeReporter.kt`), and syncing those games' saves with a self-hosted server before and after each game (`SaveSyncer.kt`, with the engine in `core/saves`), its line under Play and the choice in a conflict (`SavesLine.kt`). Also each game's resolution, frame rate limit and processor mode (`Performance.kt`), and downloads that wait while a game runs (`DownloadPauser.kt`).
+- Android also declares the app a game (`appCategory` and `game_mode_config.xml`), because some phones slow other apps down. On tablets and unfolded foldables with Android 16 or later that should also bring back the portrait lock, which Android ignores there for other apps (not tried on a device); the iPad keeps all four orientations. iOS has nothing like it, and its app doesn't run games.
 - What iOS still shows: time played on an Android phone, which reaches the library like time played on a PC.
 
 ## friends (`feature/friends`)

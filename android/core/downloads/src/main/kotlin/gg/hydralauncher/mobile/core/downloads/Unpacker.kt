@@ -45,7 +45,7 @@ internal class Unpacker @Inject constructor(private val opener: ArchiveReader.Op
      * shared storage has none, and they could point anywhere. An archive with nothing in it is a
      * damaged one.
      */
-    suspend fun unpack(volumes: List<File>, folder: File, onProgress: (bytesRead: Long) -> Unit) {
+    suspend fun unpack(volumes: List<File>, folder: File, onProgress: suspend (bytesRead: Long) -> Unit) {
         val paths = SafePaths()
         val written = HashMap<String, File>()
         var isEmpty = true
@@ -76,7 +76,7 @@ internal class Unpacker @Inject constructor(private val opener: ArchiveReader.Op
         if (isEmpty) throw DownloadProblem(DownloadFailure.BadArchive)
     }
 
-    private suspend fun write(reader: ArchiveReader, entry: ArchiveReader.Entry, target: File, onProgress: (Long) -> Unit) {
+    private suspend fun write(reader: ArchiveReader, entry: ArchiveReader.Entry, target: File, onProgress: suspend (Long) -> Unit) {
         val folder = target.parentFile ?: throw IOException("No folder")
         folder.requireSpace(entry.size ?: 0)
         val buffer = ByteBuffer.allocateDirect(BUFFER_BYTES)

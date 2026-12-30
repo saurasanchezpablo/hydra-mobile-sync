@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- With appCategory="game" in the manifest, this makes the phone offer its performance mode. Some
+     phones hold the refresh rate or the processor back for apps that aren't games. Scaling and
+     frame limits set by the system would hit Hydra's own screens too; each game has its own in
+     the play options. -->
+<game-mode-config xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:allowGameDownscaling="false"
+    android:allowGameFpsOverride="false"
+    android:supportsPerformanceGameMode="true"
+    tools:targetApi="33" />

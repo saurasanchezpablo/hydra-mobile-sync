@@ -98,6 +98,8 @@ internal class DownloadQueue(
     /** The download being worked on. */
     private val activity = MutableStateFlow<Activity?>(null)
 
+    private val gameRunning = MutableStateFlow(false)
+
     private val running = Mutex()
     private val starting = Mutex()
 
@@ -105,18 +107,19 @@ internal class DownloadQueue(
         online && (unmetered || queue?.mobileData == true)
     }
 
-    private val nextWork: Flow<Work?> = combine(saved.filterNotNull(), networkAllowed) { queue, allowed ->
-        queue.next()?.let { Work(it.id, it.step, allowed || it.step == Step.Unpack) }
+    // unpacking waits for a game by itself: stopped here, it would start over
+    private val nextWork: Flow<Work?> = combine(saved.filterNotNull(), networkAllowed, gameRunning) { queue, allowed, playing ->
+        queue.next()?.let { Work(it.id, it.step, (allowed && !playing) || it.step == Step.Unpack) }
     }.distinctUntilChanged()
 
     override val mobileDataAllowed: StateFlow<Boolean> =
         saved.map { it?.mobileData == true }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    override val downloads: StateFlow<List<GameDownload>> = combine(saved, activity, networkAllowed) { queue, activity, allowed ->
+    override val downloads: StateFlow<List<GameDownload>> = combine(saved, activity, networkAllowed, gameRunning) { queue, activity, allowed, playing ->
         val next = queue?.next()?.id
         queue?.downloads.orEmpty().filterNot { it.deleting }
             .sortedWith(compareBy<DownloadRecord> { if (it.isPending) 0 else if (it.step != Step.Done) 1 else 2 }.thenBy { it.queuedAt })
-            .map { it.toModel(activity, waiting = it.id == next && !allowed) }
+            .map { it.toModel(activity, waiting = it.id == next && !allowed, playing = it.id == next && playing) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** True while there's something to do, or it isn't known yet. */
@@ -215,6 +218,10 @@ internal class DownloadQueue(
         if (hasWork) startHost()
     }
 
+    override fun setGameRunning(running: Boolean) {
+        gameRunning.value = running
+    }
+
     private fun startHost() = host.start(saved.value?.mobileData == true)
 
     private suspend fun deleteFiles(record: DownloadRecord) {
@@ -239,7 +246,7 @@ internal class DownloadQueue(
         }
         saved.value?.downloads?.firstOrNull { it.id == record.id }
             ?.takeIf { it.step == Step.Done || it.failure != null }
-            ?.let { host.finished(it.toModel(activity = null, waiting = false)) }
+            ?.let { host.finished(it.toModel(activity = null, waiting = false, playing = false)) }
     }
 
     private suspend fun download(record: DownloadRecord) = try {
@@ -296,6 +303,7 @@ internal class DownloadQueue(
                     unpacker.unpack(volumes, unfinished) { read ->
                         val percent = (read * 100 / size).coerceIn(0, 100).toInt()
                         activity.value = Activity(record.id, Status.Unpacking, (index + percent / 100f) / archives.size)
+                        gameRunning.first { !it }
                     }
                 } catch (error: IOException) {
                     deleteTree(unfinished)
@@ -330,7 +338,7 @@ internal class DownloadQueue(
 
     private fun SavedQueue.next(): DownloadRecord? = downloads.filter { it.isPending }.minByOrNull { it.queuedAt }
 
-    private fun DownloadRecord.toModel(activity: Activity?, waiting: Boolean): GameDownload {
+    private fun DownloadRecord.toModel(activity: Activity?, waiting: Boolean, playing: Boolean): GameDownload {
         val active = activity?.takeIf { it.id == id && isPending }
         return GameDownload(
             id = id,
@@ -342,6 +350,7 @@ internal class DownloadQueue(
                 failure != null -> Status.Failed
                 step == Step.Done -> Status.Completed
                 paused -> Status.Paused
+                playing -> Status.WaitingForGame
                 active != null -> active.status
                 waiting && step == Step.Download -> Status.WaitingForNetwork
                 else -> Status.Queued

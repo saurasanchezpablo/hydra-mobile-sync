@@ -8,8 +8,9 @@ The `sdk` and `ui` modules are a copy of [amphora-dev/amphora](https://github.co
 
 - `sdk/build.gradle.kts` and `ui/build.gradle.kts` are rewritten for this project's version catalog.
 - `sdk/src/main/assets/amphora/recipe.json` has no `shaderCacheUrl`. With one, Amphora uploads the shaders each game compiles to its author's server, and downloads other people's.
+- `SessionController.isBusy()` is public. Hydra never syncs the saves of a game that is running.
 
-Everything else is as published, tests included, so a newer version can be copied over and these two changes made again.
+Everything else is as published, tests included, so a newer version can be copied over and these changes made again.
 
 ## What it downloads
 

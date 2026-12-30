@@ -20,6 +20,7 @@
     <string name="downloads_delete_text">%1$s: tudo em %2$s será excluído deste celular.</string>
     <string name="downloads_status_queued">Na fila</string>
     <string name="downloads_status_waiting">Aguardando uma rede permitida</string>
+    <string name="downloads_status_waiting_game">Aguardando você parar de jogar</string>
     <string name="downloads_status_details">Obtendo os detalhes do torrent…</string>
     <string name="downloads_status_checking">Verificando arquivos…</string>
     <string name="downloads_status_downloading">%1$s de %2$s · %3$s/s</string>

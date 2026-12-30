@@ -180,6 +180,7 @@ private fun CardButton(icon: ImageVector, label: Int, onClick: () -> Unit) {
 private fun statusLine(download: GameDownload): String = when (download.status) {
     Status.Queued -> stringResource(R.string.downloads_status_queued)
     Status.WaitingForNetwork -> stringResource(R.string.downloads_status_waiting)
+    Status.WaitingForGame -> stringResource(R.string.downloads_status_waiting_game)
     Status.FetchingDetails -> stringResource(R.string.downloads_status_details)
     Status.Checking -> stringResource(R.string.downloads_status_checking)
     Status.Downloading -> stringResource(

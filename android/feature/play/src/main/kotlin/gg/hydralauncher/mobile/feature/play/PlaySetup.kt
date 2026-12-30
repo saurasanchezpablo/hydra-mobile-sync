@@ -2,6 +2,8 @@ package gg.hydralauncher.mobile.feature.play
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import gg.hydralauncher.mobile.core.model.SaveSyncResult
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +31,37 @@ internal data class PlaySetup(
     val engineGameId: String? = null,
     /** How much of the built-in player's play time Hydra's API already has. */
     val reportedSeconds: Long = 0,
+    /** The Windows folders it goes on in, when another program of the game ran before. */
+    val prefixId: String? = null,
+    val saves: SaveState = SaveState(),
+    val performance: Performance = Performance(),
+) {
+    /** The Windows folders the game runs in, once it has run in the built-in player. A program's first ones have its id. */
+    val prefix: String? get() = prefixId ?: engineGameId
+}
+
+/** How the game's saves stand with the server's. */
+@Serializable
+internal data class SaveState(
+    /** How the last sync ended; null when the game ran since then, or was never synced. */
+    val result: SaveSyncResult? = null,
+    /** When both sides last had the same save. */
+    val syncedAt: Long? = null,
+    /** In a conflict, when each side's save last changed. */
+    val phoneChangedAt: Long? = null,
+    val serverChangedAt: Long? = null,
 )
+
+/** A game's setup with other files. It goes on in the Windows folders it had [before], where its saves are. */
+internal fun setupWith(before: PlaySetup?, folder: File, program: File, fallback: GamePlayer) =
+    PlaySetup(
+        folder.path,
+        program.path,
+        before?.player ?: fallback,
+        prefixId = before?.prefix,
+        saves = before?.saves ?: SaveState(),
+        performance = before?.performance ?: Performance(),
+    )
 
 /** Every game set up to run on this phone, by Hydra game id. */
 @Singleton

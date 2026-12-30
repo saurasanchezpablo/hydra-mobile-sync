@@ -5,6 +5,7 @@
     <string name="downloads_preparing">Preparando…</string>
     <string name="downloads_unpacking">Extraindo…</string>
     <string name="downloads_waiting">Aguardando uma rede permitida</string>
+    <string name="downloads_waiting_game">Aguardando você parar de jogar</string>
     <string name="downloads_completed">Baixado e pronto</string>
     <string name="downloads_failed">O download falhou. Toque para ver o motivo.</string>
     <plurals name="downloads_queued">

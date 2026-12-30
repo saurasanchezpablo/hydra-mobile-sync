@@ -56,11 +56,14 @@ The apps are in testing.
 - Add your own download sources, kept in step with your hydra-server or Hydra Cloud; the app comes with none
 - See which downloads exist for a game, with their size, date and source
 - Download torrents to `Download/Hydra`, with pause, resume and a queue, and have zip, 7z and rar archives unpacked
+- Downloads and unpacking wait while a game runs in the built-in player
 
 ### Play on the phone (Android)
 
 - Run a Windows game from its page, from a folder on the phone, with the player built into the app ([Amphora](https://github.com/amphora-dev/amphora)) or in the [GameNative](https://github.com/utkarshdalal/GameNative) app; you choose for each game
+- In the built-in player, set each game's resolution, frame rate limit and a faster processor mode that some games can't take
 - Time played in the built-in player is added to your library
+- With your own hydra-server, saves go back and forth between the phone and your PC: they're synced before and after each game in the built-in player, and later if there was no connection. Saves of games played in GameNative aren't synced
 - The built-in player needs Android 12 and Adreno 7xx or 8xx graphics. Playing in GameNative from Hydra needs Android 11
 
 ## Repository

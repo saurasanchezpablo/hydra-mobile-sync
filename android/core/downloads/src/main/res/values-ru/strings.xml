@@ -5,6 +5,7 @@
     <string name="downloads_preparing">Подготовка…</string>
     <string name="downloads_unpacking">Распаковка…</string>
     <string name="downloads_waiting">Ожидание разрешённой сети</string>
+    <string name="downloads_waiting_game">Ожидание, пока вы не закончите играть</string>
     <string name="downloads_completed">Загружено и готово</string>
     <string name="downloads_failed">Не удалось загрузить. Нажмите, чтобы узнать причину.</string>
     <plurals name="downloads_queued">
