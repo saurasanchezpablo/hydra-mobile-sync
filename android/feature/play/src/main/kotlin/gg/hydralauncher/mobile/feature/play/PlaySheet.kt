@@ -13,12 +13,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +50,9 @@ import app.amphora.sdk.engine.RuntimeState
 import gg.hydralauncher.mobile.core.designsystem.component.HydraBottomSheet
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButton
 import gg.hydralauncher.mobile.core.designsystem.component.HydraButtonStyle
+import gg.hydralauncher.mobile.core.designsystem.component.HydraChip
 import gg.hydralauncher.mobile.core.designsystem.component.HydraProgressBar
+import gg.hydralauncher.mobile.core.designsystem.component.HydraSwitch
 import gg.hydralauncher.mobile.core.designsystem.component.Overline
 import gg.hydralauncher.mobile.core.designsystem.theme.HydraColors
 import gg.hydralauncher.mobile.core.model.Game
@@ -114,6 +118,9 @@ internal fun PlaySheet(
                     GameNativeSteps(setup, gameNativeInstalled, onOpen = { viewModel.openGameNative(activity) })
                     gameNativeInstalled
                 }
+            }
+            if (setup.player == GamePlayer.Hydra && support != PlayerSupport.Unsupported && !isInstaller(File(setup.exe))) {
+                PerformanceSection(setup.performance, onChange = { viewModel.setPerformance(game.id, it) })
             }
             HydraButton(stringResource(R.string.play_now), onClick = onPlay, enabled = ready, modifier = Modifier.fillMaxWidth())
         }
@@ -191,6 +198,45 @@ private fun hydraPlayerReady(support: PlayerSupport?, runtime: RuntimeManager?):
 }
 
 @Composable
+private fun PerformanceSection(performance: Performance, onChange: (Performance) -> Unit) {
+    Group(stringResource(R.string.play_performance)) {
+        Note(stringResource(R.string.play_performance_note))
+        Text(stringResource(R.string.play_resolution), style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlayResolution.entries.forEach {
+                HydraChip(it.label, onClick = { onChange(performance.copy(resolution = it)) }, selected = it == performance.resolution)
+            }
+        }
+        SmallNote(stringResource(R.string.play_resolution_note))
+        Text(stringResource(R.string.play_frame_rate), style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FrameRates.forEach {
+                HydraChip(
+                    it?.toString() ?: stringResource(R.string.play_frame_rate_screen),
+                    onClick = { onChange(performance.copy(frameRate = it)) },
+                    selected = it == performance.frameRate,
+                )
+            }
+        }
+        SmallNote(stringResource(R.string.play_frame_rate_note))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .toggleable(value = performance.fastCpu, role = Role.Switch) { onChange(performance.copy(fastCpu = it)) },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.play_fast_cpu), style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted)
+                SmallNote(stringResource(R.string.play_fast_cpu_note))
+            }
+            HydraSwitch(checked = performance.fastCpu, onCheckedChange = null)
+        }
+    }
+}
+
+@Composable
 private fun GameNativeSteps(setup: PlaySetup, installed: Boolean, onOpen: () -> Unit) {
     if (!installed) {
         val uriHandler = LocalUriHandler.current
@@ -226,6 +272,9 @@ private fun Note(text: String, color: Color = HydraColors.Body) {
 }
 
 @Composable
+private fun SmallNote(text: String) = Text(text, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+
+@Composable
 private fun PlayerRow(name: Int, note: Int, selected: Boolean, onClick: () -> Unit) =
     ChoiceRow(stringResource(name), stringResource(note), selected, onClick)
 
@@ -245,7 +294,7 @@ private fun ChoiceRow(label: String, note: String?, selected: Boolean, onClick: 
         )
         Column(Modifier.padding(start = 12.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = HydraColors.Muted)
-            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = HydraColors.Secondary)
+            if (note != null) SmallNote(note)
         }
     }
 }

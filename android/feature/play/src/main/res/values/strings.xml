@@ -48,6 +48,15 @@
     <string name="play_gamenative_get">Get GameNative</string>
     <string name="play_gamenative_steps">Do this once: in GameNative, add this folder as a custom game:\n%1$s\nAfter that, Play opens it. Time played in GameNative isn\'t added to Hydra.</string>
     <string name="play_gamenative_open">Open GameNative</string>
+    <string name="play_performance">Performance</string>
+    <string name="play_performance_note">These apply the next time the game starts.</string>
+    <string name="play_resolution">Resolution</string>
+    <string name="play_resolution_note">The biggest size the game can use. Lower is faster and cooler, but less sharp. If the game doesn\'t fit or start in 540p, go back to 720p.</string>
+    <string name="play_frame_rate">Frame rate limit</string>
+    <string name="play_frame_rate_note">A limit the phone can hold feels smoother and heats it less.</string>
+    <string name="play_frame_rate_screen">Screen</string>
+    <string name="play_fast_cpu">Faster processor mode</string>
+    <string name="play_fast_cpu_note">Can speed up games that are limited by the processor, but some will crash or misbehave. Turn it off if that happens.</string>
     <string name="play_saves_syncing">Syncing saves…</string>
     <string name="play_saves_synced">Saves synced · %1$s</string>
     <string name="play_saves_offline">Your server can\'t be reached. This phone\'s saves will be synced later.</string>

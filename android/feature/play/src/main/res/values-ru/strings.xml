@@ -46,6 +46,15 @@
     <string name="play_gamenative_get">Скачать GameNative</string>
     <string name="play_gamenative_steps">Сделайте это один раз: добавьте эту папку в GameNative как пользовательскую игру:\n%1$s\nПосле этого кнопка «Играть» будет её открывать. Время игры в GameNative не учитывается в Hydra.</string>
     <string name="play_gamenative_open">Открыть GameNative</string>
+    <string name="play_performance">Производительность</string>
+    <string name="play_performance_note">Применится при следующем запуске игры.</string>
+    <string name="play_resolution">Разрешение</string>
+    <string name="play_resolution_note">Наибольший размер, доступный игре. Чем он меньше, тем быстрее игра и меньше нагрев, но ниже чёткость. Если в 540p игра не помещается или не запускается, вернитесь к 720p.</string>
+    <string name="play_frame_rate">Ограничение частоты кадров</string>
+    <string name="play_frame_rate_note">С частотой, которую телефон может удержать, игра идёт плавнее и меньше его греет.</string>
+    <string name="play_frame_rate_screen">Экран</string>
+    <string name="play_fast_cpu">Быстрый режим процессора</string>
+    <string name="play_fast_cpu_note">Может ускорить игры, которым не хватает процессора, но некоторые будут вылетать или работать с ошибками. Если это случится, выключите его.</string>
     <string name="play_saves_syncing">Синхронизация сохранений…</string>
     <string name="play_saves_synced">Сохранения синхронизированы · %1$s</string>
     <string name="play_saves_offline">Не удаётся подключиться к вашему серверу. Сохранения с этого телефона синхронизируются позже.</string>

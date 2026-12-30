@@ -34,6 +34,7 @@ internal data class PlaySetup(
     /** The Windows folders it goes on in, when another program of the game ran before. */
     val prefixId: String? = null,
     val saves: SaveState = SaveState(),
+    val performance: Performance = Performance(),
 ) {
     /** The Windows folders the game runs in, once it has run in the built-in player. A program's first ones have its id. */
     val prefix: String? get() = prefixId ?: engineGameId
@@ -53,7 +54,14 @@ internal data class SaveState(
 
 /** A game's setup with other files. It goes on in the Windows folders it had [before], where its saves are. */
 internal fun setupWith(before: PlaySetup?, folder: File, program: File, fallback: GamePlayer) =
-    PlaySetup(folder.path, program.path, before?.player ?: fallback, prefixId = before?.prefix, saves = before?.saves ?: SaveState())
+    PlaySetup(
+        folder.path,
+        program.path,
+        before?.player ?: fallback,
+        prefixId = before?.prefix,
+        saves = before?.saves ?: SaveState(),
+        performance = before?.performance ?: Performance(),
+    )
 
 /** Every game set up to run on this phone, by Hydra game id. */
 @Singleton
