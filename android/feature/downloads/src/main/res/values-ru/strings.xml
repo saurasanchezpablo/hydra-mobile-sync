@@ -20,6 +20,7 @@
     <string name="downloads_delete_text">%1$s: всё содержимое %2$s будет удалено с этого телефона.</string>
     <string name="downloads_status_queued">В очереди</string>
     <string name="downloads_status_waiting">Ожидание разрешённой сети</string>
+    <string name="downloads_status_waiting_game">Ожидание, пока вы не закончите играть</string>
     <string name="downloads_status_details">Получение данных торрента…</string>
     <string name="downloads_status_checking">Проверка файлов…</string>
     <string name="downloads_status_downloading">%1$s из %2$s · %3$s/с</string>

@@ -20,6 +20,7 @@
     <string name="downloads_delete_text">%1$s: everything in %2$s will be deleted from this phone.</string>
     <string name="downloads_status_queued">Queued</string>
     <string name="downloads_status_waiting">Waiting for an allowed network</string>
+    <string name="downloads_status_waiting_game">Waiting until you stop playing</string>
     <string name="downloads_status_details">Getting the torrent\'s details…</string>
     <string name="downloads_status_checking">Checking files…</string>
     <string name="downloads_status_downloading">%1$s of %2$s · %3$s/s</string>

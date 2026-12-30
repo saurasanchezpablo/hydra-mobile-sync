@@ -558,6 +558,9 @@ interface DownloadsRepository {
 
     /** Picks the queue up again if the system stopped it. Call it while the app is on screen. */
     suspend fun resumeQueue()
+
+    /** While a game runs, the queue waits: it would take processor time and heat from the game. */
+    fun setGameRunning(running: Boolean)
 }
 
 interface LeaderboardsRepository {
