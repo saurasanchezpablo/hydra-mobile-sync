@@ -19,11 +19,8 @@ private val HELPERS = Regex(
     RegexOption.IGNORE_CASE,
 )
 
-/** "setup" or "install" as a word of its own, or as the last one in a name like GameSetup. */
-private val INSTALLERS = Regex(
-    "setup.*|(.*[-_ .])?(setup|install(er)?)([-_ .].*)?|(?-i:.*[a-z0-9](Setup|Install(er)?))",
-    RegexOption.IGNORE_CASE,
-)
+/** Starts with "setup", or has "setup" or "install" right before the end, a separator or a version. */
+private val INSTALLERS = Regex("setup.*|.*(setup|install(er)?)(([-_ .(]|[vx]?\\d).*)?", RegexOption.IGNORE_CASE)
 
 /**
  * The path behind a folder picked in the system's file picker, or null when the pick isn't a

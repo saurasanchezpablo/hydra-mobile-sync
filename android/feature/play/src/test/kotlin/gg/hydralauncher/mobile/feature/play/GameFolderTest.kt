@@ -49,7 +49,12 @@ class GameFolderTest {
     fun installersAreToldApartFromGames() {
         assertTrue(listOf("setup.exe", "Setup_1.2.exe", "install.exe", "game-installer.exe").all { isInstaller(File(it)) })
         assertTrue(listOf("GameSetup.exe", "game-setup-1.2.exe", "game_installer_v2.exe", "Install Game.exe", "CelesteInstall.exe").all { isInstaller(File(it)) })
-        assertTrue(listOf("Celeste.exe", "installation 01.exe", "upset.exe", "Installation.exe", "The Setups.exe").none { isInstaller(File(it)) })
+        val versions = listOf("GameSetup-1.2.exe", "GameSetup_v1.2.exe", "GameSetup1.2.exe", "GameSetupV2.exe", "GameSetup (1).exe", "CelesteSetup-x64.exe")
+        assertEquals(emptyList<String>(), versions.filterNot { isInstaller(File(it)) })
+        val joined = listOf("GameInstaller-1.2.exe", "gamesetup.exe", "GAMESETUP.EXE", "game-setup1.2.exe")
+        assertEquals(emptyList<String>(), joined.filterNot { isInstaller(File(it)) })
+        val games = listOf("Celeste.exe", "installation 01.exe", "upset.exe", "Installation.exe", "CelesteInstallation.exe", "The Setups.exe")
+        assertEquals(emptyList<String>(), games.filter { isInstaller(File(it)) })
     }
 
     @Test
