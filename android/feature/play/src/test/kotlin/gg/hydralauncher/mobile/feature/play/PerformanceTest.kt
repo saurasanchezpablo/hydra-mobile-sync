@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.feature.play
 
 import app.amphora.sdk.settings.SettingsCatalog
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -14,6 +15,15 @@ class PerformanceTest {
                 assertNull("$id = $value", spec.type.validate(value))
             }
         }
+    }
+
+    @Test
+    fun installersRunWithExactMathAndNoneOfTheGamesOptions() {
+        val fast = Performance(PlayResolution.P540, frameRate = 30, fastCpu = true)
+        assertEquals(fast.settings(), playerSettings(File("/games/a/Celeste.exe"), fast))
+        val installer = playerSettings(File("/games/a/GameSetup.exe"), fast)
+        assertEquals(Performance().settings() + ("fex.x87ReducedPrecision" to "off"), installer)
+        installer.forEach { (id, value) -> assertNull("$id = $value", checkNotNull(SettingsCatalog[id]) { id }.type.validate(value)) }
     }
 
     @Test

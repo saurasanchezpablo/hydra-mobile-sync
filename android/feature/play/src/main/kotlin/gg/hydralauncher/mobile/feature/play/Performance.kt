@@ -1,6 +1,7 @@
 package gg.hydralauncher.mobile.feature.play
 
 import app.amphora.sdk.settings.SettingsCatalog
+import java.io.File
 import kotlinx.serialization.Serializable
 
 /** The biggest picture the game can draw; Android scales it up to the screen. */
@@ -31,3 +32,11 @@ internal data class Performance(
 }
 
 internal val FrameRates = listOf(null, 60, 30)
+
+/**
+ * What the built-in player runs [exe] with. An installer gets the defaults, whatever was chosen for its game, and
+ * exact x87 math: with the faster kind, Inno Setup garbles its own text and can't find its files. The player turns
+ * the faster kind off by itself only for some names, such as setup*.exe, and misses GameSetup.exe.
+ */
+internal fun playerSettings(exe: File, performance: Performance): Map<String, String> =
+    if (isInstaller(exe)) Performance().settings() + ("fex.x87ReducedPrecision" to "off") else performance.settings()

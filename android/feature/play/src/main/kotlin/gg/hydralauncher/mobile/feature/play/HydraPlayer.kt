@@ -106,7 +106,7 @@ internal class HydraPlayer @Inject constructor(
             return PlayResult.NeedsSetup
         }
         val game = engineGame(sdk, gameId, setup, title) ?: return PlayResult.Failed
-        setup.performance.settings().forEach { (id, value) ->
+        playerSettings(File(setup.exe), setup.performance).forEach { (id, value) ->
             sdk.settings.setGame(game, id, value)?.let { Log.w("HydraPlayer", "Amphora refused $id: $it") }
         }
         // The game can read Hydra's own files, and older versions kept the sign-in cookies there.

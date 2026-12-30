@@ -18,7 +18,12 @@ private val HELPERS = Regex(
     "unins.*|vc_?redist.*|dx_?(web)?setup|dotnet.*|ndp\\d.*|.*crash(handler|report|pad|sender).*|oalinst|physx.*|ue\\w*prereq.*|quicksfv",
     RegexOption.IGNORE_CASE,
 )
-private val INSTALLERS = Regex("setup.*|install(er)?|.*[-_ ](setup|installer)", RegexOption.IGNORE_CASE)
+
+/** "setup" or "install" as a word of its own, or as the last one in a name like GameSetup. */
+private val INSTALLERS = Regex(
+    "setup.*|(.*[-_ .])?(setup|install(er)?)([-_ .].*)?|(?-i:.*[a-z0-9](Setup|Install(er)?))",
+    RegexOption.IGNORE_CASE,
+)
 
 /**
  * The path behind a folder picked in the system's file picker, or null when the pick isn't a

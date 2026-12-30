@@ -48,7 +48,8 @@ class GameFolderTest {
     @Test
     fun installersAreToldApartFromGames() {
         assertTrue(listOf("setup.exe", "Setup_1.2.exe", "install.exe", "game-installer.exe").all { isInstaller(File(it)) })
-        assertTrue(listOf("Celeste.exe", "installation 01.exe", "upset.exe").none { isInstaller(File(it)) })
+        assertTrue(listOf("GameSetup.exe", "game-setup-1.2.exe", "game_installer_v2.exe", "Install Game.exe", "CelesteInstall.exe").all { isInstaller(File(it)) })
+        assertTrue(listOf("Celeste.exe", "installation 01.exe", "upset.exe", "Installation.exe", "The Setups.exe").none { isInstaller(File(it)) })
     }
 
     @Test
